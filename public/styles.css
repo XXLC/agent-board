@@ -621,7 +621,7 @@ footer p {
 }
 
 @media(prefers-reduced-motion:reduce) {
-  * {
+  :root:not([data-motion=always]) * {
     animation:none!important;
     scroll-behavior:auto!important
   }
@@ -1339,38 +1339,72 @@ html.map-only .details.open dl,
   grid-template-columns:repeat(2,minmax(0,1fr))
 }
 
+.map-motion-notice {
+  margin:0;
+  padding:6px 24px 10px;
+  font-size:12px;
+  color:var(--claude);
+}
+
 @media(prefers-reduced-motion:reduce) {
-  *,*::before,*::after { animation:none!important; }
-  .map-lane.activity-working .map-halo,.map-run.activity-working .map-halo {
+  :root:not([data-motion=always]) *,
+  :root:not([data-motion=always]) *::before,
+  :root:not([data-motion=always]) *::after {
+    animation:none!important;
+  }
+  :root:not([data-motion=always]) .map-lane.activity-working .map-halo,
+  :root:not([data-motion=always]) .map-run.activity-working .map-halo {
     opacity:1;
     transform:scale(1.12);
     stroke-width:4;
     stroke-dasharray:none;
   }
-  .map-root.activity-working .map-halo {
+  :root:not([data-motion=always]) .map-root.activity-working .map-halo {
     opacity:1;
     transform:scale(1.12);
     stroke-width:4;
     stroke-dasharray:none;
   }
-  .map-lane .halo-1,.map-run .halo-1,.map-root .halo-1,.map-root:not(.activity-working) .map-halo,.map-particles { display:none!important; }
+  :root:not([data-motion=always]) .map-lane .halo-1,
+  :root:not([data-motion=always]) .map-run .halo-1,
+  :root:not([data-motion=always]) .map-root .halo-1,
+  :root:not([data-motion=always]) .map-root:not(.activity-working) .map-halo,
+  :root:not([data-motion=always]) .map-particles {
+    display:none!important;
+  }
   /* Giảm chuyển động: cạnh đang giao có mũi tên và chấm đặc; cạnh đang làm chỉ có nét đứt tĩnh,
      nên hai trạng thái vẫn phân biệt được mà không cần animation. */
-  .map-edge.activity-delegating > .map-end-dot,.map-edge.activity-delegating > .map-arrow,
-  .activity-delegating > .map-end-dot { display:inline; }
-  .map-cross-link .map-cross-path {
+  :root:not([data-motion=always]) .map-edge.activity-delegating > .map-end-dot,
+  :root:not([data-motion=always]) .map-edge.activity-delegating > .map-arrow,
+  :root:not([data-motion=always]) .activity-delegating > .map-end-dot {
+    display:inline;
+  }
+  :root:not([data-motion=always]) .map-cross-link .map-cross-path {
     stroke-dasharray:8 6;
     opacity:1;
   }
-  .map-cross-link .map-cross-arrow {
+  :root:not([data-motion=always]) .map-cross-link .map-cross-arrow {
     display:inline;
     opacity:1;
   }
-  .activity-dot,.badge.active::before { opacity:1; }
-  .activity-dot::after,.badge.active::after { border-width:2px; opacity:1; }
-  .activity-phase { display:inline; }
-  .badge-phase { display:block; }
-  .card-head { flex-wrap:wrap; }
+  :root:not([data-motion=always]) .activity-dot,
+  :root:not([data-motion=always]) .badge.active::before {
+    opacity:1;
+  }
+  :root:not([data-motion=always]) .activity-dot::after,
+  :root:not([data-motion=always]) .badge.active::after {
+    border-width:2px;
+    opacity:1;
+  }
+  :root:not([data-motion=always]) .activity-phase {
+    display:inline;
+  }
+  :root:not([data-motion=always]) .badge-phase {
+    display:block;
+  }
+  :root:not([data-motion=always]) .card-head {
+    flex-wrap:wrap;
+  }
 }
 
 @media(max-width:500px) {
@@ -1474,6 +1508,14 @@ html.map-only #map-counters,
   padding:0;
   border:0;
   background:none;
+  order:1;
+  flex:none;
+}
+
+html.map-only .map-motion-notice,
+.map-stage:fullscreen .map-motion-notice {
+  margin:4px 12px 0;
+  padding:4px 8px;
   order:1;
   flex:none;
 }

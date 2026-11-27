@@ -1,5 +1,5 @@
 'use strict';
-import { LANE_LABELS, countModels, latestPerFamily, modelLabel, modelNote, modelPrefix, modelSummary, modelText } from './model-labels.js';
+import { LANE_LABELS, countModels, latestPerFamily, modelLabel, modelNote, modelPrefix, modelSummary, modelText, newGeminiModelsText } from './model-labels.js';
 import { CROSS_FILTER_OPTIONS, crossProjectBarText, crossProjectCardText, crossProjectCardTitle, crossProjectDetailText, crossProjectFooterText, matchesCrossFilter } from './model-labels.js';
 import { activityPhase, activityText, watchActivityVisibility } from './activity.js';
 import { formatDuration, formatTokens, tokenBreakdown, coverageText, unreadTokenReason, laneCounters, rangeCounters } from './counters.js';
@@ -117,8 +117,10 @@ function renderCards() {
     card.model.title = modelText(model, true) + (modelNote(model) ? ` · ${modelNote(model)}` : '');
     // Liệt kê cả model hiện hành (phiên bản mới nhất mỗi họ) đã dùng trong 7 ngày nhưng chưa có đoạn nào trong 24 giờ (số 0), ví dụ Opus 5.5.
     const claudeModelCounts = { ...Object.fromEntries(latestPerFamily(Object.keys(lane.models7d || {})).map(model => [model, 0])), ...(lane.models24h || {}) };
-    card.modelSummary.textContent = lane.lane === 'Claude' ? '24 giờ: ' + (modelSummary(
-      Object.entries(claudeModelCounts).filter(([model]) => model).map(([model, count]) => ({ model, count })), 'đoạn') || 'Chưa có đoạn hoạt động') : '';
+    card.modelSummary.textContent = lane.lane === 'Claude'
+      ? '24 giờ: ' + (modelSummary(
+        Object.entries(claudeModelCounts).filter(([model]) => model).map(([model, count]) => ({ model, count })), 'đoạn') || 'Chưa có đoạn hoạt động')
+      : lane.lane === 'Argon' ? newGeminiModelsText(Object.keys(lane.models7d || {})) : '';
     const codexDefault = state.config?.codexDefault;
     card.config.textContent = lane.lane === 'Codex' && codexDefault ? `Cấu hình hiện tại: ${modelText(codexDefault)}` : '';
     card.prompt.textContent = lane.prompt || 'Chưa có lời nhắc từ nguồn';

@@ -16,7 +16,7 @@ Ngoài ra làn Claude gồm các **đoạn hoạt động** (không phải lần
 
 - Mỗi phiên được gộp thành các đoạn hoạt động, cắt khi im lặng quá 10 phút; có sự kiện trong 60 giây là đang chạy.
 - Chỉ lệnh `Bash`/`PowerShell` trong thông điệp assistant được tính là lệnh giao việc. Bỏ bản sao ngữ cảnh (cùng bản ghi xuất hiện lại sau nén ngữ cảnh) và khử trùng theo mã công cụ.
-- Model agy được phân làn theo họ: `claude-opus|sonnet|haiku-*` thành làn Opus; `gemini-*` với `argon|flash|pro` thành làn Argon. Lệnh kiểm tra "pong" vẫn được tính.
+- Model agy được phân làn theo hãng (quy tắc dùng chung ở `lib/parsers.mjs`): `claude-opus|sonnet|haiku-*` thành làn Opus; mọi id hợp lệ bắt đầu bằng `gemini-` (`gemini-[0-9a-z.-]+`, bỏ đuôi tệp như `.md`) thành làn Argon (kể cả Neon, Hydrogen, Carbon, Orchestrator hay tên mã mới chưa gặp). Lệnh kiểm tra "pong" vẫn được tính.
 - Kết quả: ghép `tool_result` theo `tool_use_id`. Lệnh chạy nền chỉ trả "đang chạy nền" ngay; kết quả thật ghép bằng mã tác vụ hoặc mã công cụ trong thông báo hoàn tất. Thiếu thông báo thì dùng sự kiện cuối của phiên Claude, ghi rõ là **ước lượng** (`endEstimated: true`, `end` bị chặn tại bắt đầu cộng 60 phút, `endRaw` giữ mốc gốc).
 - Quota được nhận diện bằng từ khóa trong kết quả (`quota`, `usage limit`, `rate limit`, `resource exhausted`, 429...), nên có thể nhận nhầm khi kết quả chỉ đang bàn về quota.
 
@@ -101,7 +101,7 @@ Trên từng làn của `/api/state` (`laneTokenMetrics` trong `lib/tokens.mjs`)
 
 ## Model và làn
 
-Làn gắn với hãng, model là sự thật. Làn "Gemini" có `gemini-*-flash*`, `argon`, `carbon`, `pro`; làn "Antigravity Claude" có `claude-opus-*`, `sonnet`, `haiku` (chính sách chọn model từ 12/11/2026: Gemini chủ yếu Flash, Antigravity Claude chạy Sonnet). `modelLabel(id)` đổi id thô thành tên đọc được ("Opus 5.5 · high", "Gemini Argon · high", "Gemini 3.5 Flash Lite"); id Codex (`gpt-*`) giữ nguyên, id lạ giữ nguyên, rỗng là "Chưa rõ model". Hậu tố `-low|-medium|-high` là mức suy luận. Model của hãng khác làn (Claude ở làn Gemini, Gemini ở làn Antigravity Claude) được đánh dấu `offLabel`; cùng hãng khác họ thì không.
+Làn gắn với hãng, model là sự thật. Làn "Gemini" nhận mọi model `gemini-*` (gồm Flash, Pro, Argon, Carbon, Neon, Hydrogen, Orchestrator và mọi tên mã mới); làn "Antigravity Claude" nhận mọi model `claude-*` (Opus, Sonnet, Haiku). `modelLabel(id)` đổi id thô thành tên đọc được theo quy tắc tổng quát: Flash và Pro giữ phiên bản (`Gemini 3.8 Flash`, `Gemini 3.5 Flash Lite`, `Gemini 3 Pro`); các tên mã khác dạng `gemini-<phiên bản>-<tên mã>[-lite]-<effort>` hiện `Gemini <Tên mã viết hoa đầu>` (`Gemini Neon`, `Gemini Hydrogen`, `Gemini Carbon`, `Gemini Argon`, hoặc tên mã mới như `Gemini Xenon`); họ `gemini-pro-orchestrator[-<biến thể>]` hiện `Gemini Orchestrator (Carbon|Neon|Argon)`. Id Codex (`gpt-*`) và id lạ giữ nguyên, rỗng là "Chưa rõ model". Hậu tố `-low|-medium|-high|-xhigh` là mức suy luận. Model của hãng khác làn (ví dụ Claude, `gpt-oss`, DeepSeek ở làn Gemini; Gemini, `gpt-oss`, DeepSeek ở làn Antigravity Claude) được đánh dấu `offLabel`; cùng hãng khác họ thì không. Danh mục tên mã Gemini đã biết (`KNOWN_GEMINI_FAMILIES`: `neon`, `carbon`, `argon`, `hydrogen`, `flash`, `pro`, `orchestrator`) chỉ dùng để đánh dấu model mới (`model mới (chưa có trong danh mục)`), không dùng để lọc.
 
 ## Giới hạn
 

@@ -2,6 +2,10 @@ export const LANE_LABELS = Object.freeze({
   Claude: 'Claude Code', Codex: 'Codex', Opus: 'Antigravity Claude', Argon: 'Gemini', DeepSeek: 'DeepSeek',
 });
 
+// Danh mục tên mã Gemini đã biết: chỉ dùng để đánh dấu model mới, không dùng để lọc.
+export const KNOWN_GEMINI_FAMILIES = Object.freeze(['neon', 'carbon', 'argon', 'hydrogen', 'flash', 'pro', 'orchestrator']);
+const capitalize = value => value ? `${value[0].toUpperCase()}${value.slice(1)}` : '';
+
 export function modelLabel(rawModel) {
   const raw = typeof rawModel === 'string' ? rawModel : '';
   const label = { name: raw || 'Chưa rõ model', family: '', version: '', effort: '', raw };
@@ -10,24 +14,53 @@ export function modelLabel(rawModel) {
   let match = base.match(/^claude-(opus|sonnet|haiku)-(\d+(?:[-.]\d+)*)$/);
   if (match) {
     label.family = match[1]; label.version = match[2].replaceAll('-', '.');
-    label.name = `${match[1][0].toUpperCase()}${match[1].slice(1)} ${label.version}`;
+    label.name = `${capitalize(match[1])} ${label.version}`;
     label.effort = suffix?.[1] || '';
-  } else if ((match = base.match(/^gemini-(\d+(?:[-.]\d+)*)-(argon|carbon|flash|pro)(-lite)?$/))) {
+  } else if ((match = raw.match(/^gemini-pro-orchestrator(?:-([a-z]+))?$/))) {
+    label.family = 'orchestrator';
+    label.name = `Gemini Orchestrator (${capitalize(match[1] || 'carbon')})`;
+  } else if ((match = base.match(/^gemini-(\d+(?:[-.]\d+)*)-([a-z]+)(-lite)?$/))) {
     label.family = match[2]; label.version = match[1].replaceAll('-', '.');
-    label.name = match[2] === 'argon' ? 'Gemini Argon' : match[2] === 'carbon' ? 'Gemini Carbon'
-      : `Gemini ${label.version} ${match[2] === 'flash' ? 'Flash' : 'Pro'}${match[3] ? ' Lite' : ''}`;
+    const title = capitalize(match[2]);
+    const lite = match[3] ? ' Lite' : '';
+    label.name = match[2] === 'flash' || match[2] === 'pro'
+      ? `Gemini ${label.version} ${title}${lite}`
+      : `Gemini ${title}${lite}`;
     label.effort = suffix?.[1] || '';
   } else if (raw.startsWith('gpt-')) label.family = 'gpt';
   else if (raw.startsWith('deepseek-')) label.family = 'deepseek';
   return label;
 }
 
-// Làn agy gắn với hãng chứ không với một model: làn Gemini chạy mọi model Gemini (Flash, Argon, Carbon, Pro), làn Antigravity Claude
-// chạy mọi model Claude (Opus, Sonnet, Haiku). Chỉ model của hãng khác mới bị ghi "model khác tên làn".
-const LANE_FAMILIES = Object.freeze({ Argon: ['argon', 'carbon', 'flash', 'pro'], Opus: ['opus', 'sonnet', 'haiku'] });
+export function isNewGeminiModel(rawModel) {
+  const raw = typeof rawModel === 'string' ? rawModel : '';
+  if (!/^gemini-/i.test(raw)) return false;
+  const orchestrator = raw.match(/^gemini-pro-orchestrator(?:-([a-z]+))?$/);
+  if (orchestrator) return Boolean(orchestrator[1] && !KNOWN_GEMINI_FAMILIES.includes(orchestrator[1]));
+  const { family } = modelLabel(raw);
+  return !family || !KNOWN_GEMINI_FAMILIES.includes(family);
+}
+
+export function newGeminiModels(rawIds) {
+  const names = new Set();
+  for (const raw of rawIds || []) {
+    if (isNewGeminiModel(raw)) names.add(modelLabel(raw).name);
+  }
+  return [...names].sort((a, b) => a.localeCompare(b, 'vi'));
+}
+
+export function newGeminiModelsText(rawIds) {
+  const names = newGeminiModels(rawIds);
+  return names.length ? `Model Gemini mới phát hiện: ${names.join(', ')}` : '';
+}
+
+// Làn agy gắn với hãng chứ không với một model: làn Gemini nhận mọi model gemini-*, làn Antigravity Claude nhận mọi model claude-*.
+// Chỉ model của hãng khác mới bị ghi "model khác tên làn".
+const LANE_PREFIXES = Object.freeze({ Argon: 'gemini-', Opus: 'claude-' });
 export function modelFamilyLane(lane, label) {
   const key = lane === 'Argon' || lane === LANE_LABELS.Argon ? 'Argon' : lane === 'Opus' || lane === LANE_LABELS.Opus ? 'Opus' : '';
-  return { offLabel: Boolean(key && label.raw && !LANE_FAMILIES[key].includes(label.family)) };
+  const raw = String(label?.raw || '').toLowerCase();
+  return { offLabel: Boolean(key && raw && !raw.startsWith(LANE_PREFIXES[key])) };
 }
 
 export function modelText(run, includeRaw = false) {
@@ -39,7 +72,11 @@ export function modelText(run, includeRaw = false) {
 }
 
 export function modelNote(run) {
-  return modelFamilyLane(run.lane, modelLabel(run.model)).offLabel ? 'model khác tên làn' : '';
+  const label = modelLabel(run?.model);
+  const notes = [];
+  if (modelFamilyLane(run?.lane, label).offLabel) notes.push('model khác tên làn');
+  if (isNewGeminiModel(label.raw)) notes.push('model mới (chưa có trong danh mục)');
+  return notes.join(' · ');
 }
 
 export function countModels(runs) {
@@ -67,7 +104,7 @@ export function latestPerFamily(rawIds) {
   for (const raw of rawIds || []) {
     if (!raw) continue;
     const { family, version } = modelLabel(raw);
-    const key = family || raw, current = best.get(key), candidate = parts(version);
+    const key = family && version ? family : raw, current = best.get(key), candidate = parts(version);
     if (!current || newer(candidate, current.parts)) best.set(key, { raw, parts: candidate });
   }
   return [...best.values()].map(item => item.raw);

@@ -48,13 +48,15 @@ function database(file, options = {}) {
   db.close();
 }
 
-test('Model agy phải khớp chặt, bỏ tên tệp và placeholder gây nhiễu', () => {
+test('Model agy phải khớp chặt, bỏ tên tệp và placeholder gây nhiễu, nhận mọi model gemini-*', () => {
   for (const model of ['claude-opus-5-5-high', 'claude-haiku-5', 'claude-sonnet-5-5-high',
-    'gemini-4-argon-high', 'gemini-3.8-flash-low', 'gemini-3-pro-high']) {
+    'gemini-4-argon-high', 'gemini-4-neon-medium', 'gemini-4-hydrogen-xhigh', 'gemini-4-carbon-low',
+    'gemini-pro-orchestrator', 'gemini-pro-orchestrator-neon', 'gemini-pro-orchestrator-argon',
+    'gemini-3.8-flash-low', 'gemini-3-pro-high', 'gemini-4-xenon-high']) {
     assert.equal(extractModel(Buffer.concat([field('claude-bridge-setup.md'), field(model)])), model);
   }
-  for (const model of ['claude-bridge-setup.md', 'MODEL_PLACEHOLDER_M417', 'claude-opus',
-    'gemini-4-unknown', 'tien-claude-opus-5-high']) {
+  for (const model of ['claude-bridge-setup.md', 'gemini-notes.md', 'MODEL_PLACEHOLDER_M417', 'claude-opus',
+    'gemini-', 'tien-claude-opus-5-high', 'tien-gemini-4-neon-high']) {
     assert.equal(extractModel(field(model)), '');
   }
 });

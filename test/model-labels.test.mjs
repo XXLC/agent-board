@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { modelLabel, modelFamilyLane, countModels, latestPerFamily, modelText, LANE_LABELS } from '../public/model-labels.js';
+import { modelLabel, modelFamilyLane, modelNote, countModels, latestPerFamily, modelText, LANE_LABELS, isNewGeminiModel, newGeminiModelsText } from '../public/model-labels.js';
 import { Scanner } from '../lib/scanner.mjs';
-import { parseCommands, mergeCodex } from '../lib/parsers.mjs';
+import { modelLane, parseCommands, mergeCodex } from '../lib/parsers.mjs';
 import { readCodexDefault } from '../lib/codex-config.mjs';
 import { ScanWorkers } from '../lib/scan-workers.mjs';
 
@@ -176,4 +176,71 @@ test('latestPerFamily chọn phiên bản mới nhất của mỗi họ model', 
   assert.deepEqual(latestPerFamily(undefined), []);
   // Model không nhận ra giữ nguyên, mỗi id lạ là một họ riêng.
   assert.deepEqual(latestPerFamily(['gpt-6.1-sol']), ['gpt-6.1-sol']);
+  // Họ Gemini mới (Neon, Hydrogen, Xenon) và Orchestrator.
+  assert.deepEqual(
+    latestPerFamily(['gemini-3-neon-high', 'gemini-4-neon-medium', 'gemini-4-hydrogen-high', 'gemini-pro-orchestrator', 'gemini-pro-orchestrator-neon']).sort(),
+    ['gemini-4-hydrogen-high', 'gemini-4-neon-medium', 'gemini-pro-orchestrator', 'gemini-pro-orchestrator-neon'],
+  );
+});
+
+test('Nhận diện tổng quát mọi model Gemini (Neon, Hydrogen, Carbon, Orchestrator và tên mã mới)', () => {
+  const geminiCases = [
+    ['gemini-4-neon-low', 'Gemini Neon', 'neon', '4', 'low'],
+    ['gemini-4-neon-medium', 'Gemini Neon', 'neon', '4', 'medium'],
+    ['gemini-4-neon-high', 'Gemini Neon', 'neon', '4', 'high'],
+    ['gemini-4-neon-xhigh', 'Gemini Neon', 'neon', '4', 'xhigh'],
+    ['gemini-4-carbon-low', 'Gemini Carbon', 'carbon', '4', 'low'],
+    ['gemini-4-carbon-medium', 'Gemini Carbon', 'carbon', '4', 'medium'],
+    ['gemini-4-carbon-high', 'Gemini Carbon', 'carbon', '4', 'high'],
+    ['gemini-4-hydrogen-low', 'Gemini Hydrogen', 'hydrogen', '4', 'low'],
+    ['gemini-4-hydrogen-medium', 'Gemini Hydrogen', 'hydrogen', '4', 'medium'],
+    ['gemini-4-hydrogen-high', 'Gemini Hydrogen', 'hydrogen', '4', 'high'],
+    ['gemini-4-hydrogen-xhigh', 'Gemini Hydrogen', 'hydrogen', '4', 'xhigh'],
+    ['gemini-pro-orchestrator', 'Gemini Orchestrator (Carbon)', 'orchestrator', '', ''],
+    ['gemini-pro-orchestrator-neon', 'Gemini Orchestrator (Neon)', 'orchestrator', '', ''],
+    ['gemini-pro-orchestrator-argon', 'Gemini Orchestrator (Argon)', 'orchestrator', '', ''],
+    ['gemini-3.8-flash-high', 'Gemini 3.8 Flash', 'flash', '3.8', 'high'],
+    ['gemini-4-xenon-high', 'Gemini Xenon', 'xenon', '4', 'high'],
+  ];
+  for (const [raw, name, family, version, effort] of geminiCases) {
+    assert.deepEqual(modelLabel(raw), { name, family, version, effort, raw });
+    assert.equal(modelLane(raw), 'Argon', `modelLane(${raw})`);
+    assert.equal(modelFamilyLane('Argon', modelLabel(raw)).offLabel, false, `offLabel Argon: ${raw}`);
+    assert.equal(modelFamilyLane('Opus', modelLabel(raw)).offLabel, true, `offLabel Opus: ${raw}`);
+  }
+  // Hãng khác (gpt-oss, deepseek) ở làn Gemini/Claude vẫn bị cảnh báo khác tên làn.
+  for (const lane of ['Argon', 'Opus']) {
+    for (const id of ['gpt-oss-120b', 'deepseek-flash']) {
+      assert.equal(modelFamilyLane(lane, modelLabel(id)).offLabel, true, `${lane}:${id}`);
+    }
+  }
+  // Đánh dấu model Gemini mới ngoài danh mục đã biết.
+  assert.equal(isNewGeminiModel('gemini-4-neon-medium'), false);
+  assert.equal(isNewGeminiModel('gemini-4-hydrogen-high'), false);
+  assert.equal(isNewGeminiModel('gemini-pro-orchestrator-neon'), false);
+  assert.equal(isNewGeminiModel('gemini-4-xenon-high'), true);
+  assert.equal(isNewGeminiModel('gemini-pro-orchestrator-xenon'), true);
+  assert.equal(isNewGeminiModel('claude-opus-5-5'), false);
+  assert.equal(modelNote({ lane: 'Argon', model: 'gemini-4-neon-medium' }), '');
+  assert.equal(modelNote({ lane: 'Argon', model: 'gemini-4-xenon-high' }), 'model mới (chưa có trong danh mục)');
+  assert.equal(modelNote({ lane: 'Opus', model: 'gemini-4-xenon-high' }), 'model khác tên làn · model mới (chưa có trong danh mục)');
+  assert.equal(newGeminiModelsText(['gemini-4-neon-medium', 'gemini-3.8-flash-high']), '');
+  assert.equal(newGeminiModelsText(['gemini-4-neon-medium', 'gemini-4-xenon-high', 'gemini-4-xenon-low']),
+    'Model Gemini mới phát hiện: Gemini Xenon');
+  // Lệnh agy với model Gemini mới (kể cả id >= 24 ký tự không bị redact thành [đã che]) phải vào làn Argon.
+  for (const id of ['gemini-4-neon-medium', 'gemini-4-hydrogen-medium', 'gemini-pro-orchestrator-neon', 'gemini-pro-orchestrator-argon']) {
+    const parsed = parseCommands(`agy --model ${id} -p "Kiểm tra tổng hợp"`);
+    assert.equal(parsed.length, 1, id);
+    assert.equal(parsed[0].lane, 'Argon', id);
+    assert.equal(parsed[0].model, id, id);
+  }
+});
+
+test('Id model Claude dài đúng 24 ký tự không bị redact thành [đã che]', () => {
+  for (const id of ['claude-sonnet-5-5-medium', 'claude-sonnet-5-5-high', 'claude-opus-5-5-medium']) {
+    const parsed = parseCommands(`agy --model ${id} -p "Kiểm tra tổng hợp"`);
+    assert.equal(parsed.length, 1, id);
+    assert.equal(parsed[0].lane, 'Opus', id);
+    assert.equal(parsed[0].model, id, id);
+  }
 });

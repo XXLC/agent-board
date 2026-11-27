@@ -38,7 +38,7 @@ test('Chuyển động chỉ đổi transform, opacity; giảm chuyển động 
   assert.match(reduced, /stroke-dasharray:none/);
   assert.match(reduced, /\.activity-delegating > \.map-end-dot/);
   assert.match(reduced, /animation:none!important/);
-  assert.match(reduced, /\.badge-phase \{ display:block/);
+  assert.match(reduced, /\.badge-phase\s*\{\s*display:block/);
   assert.match(css, /animation-play-state:paused!important/);
   for (const label of ['Nét đứt chạy từ Claude = đang giao việc', 'Vòng tròn nhấp nháy = đang làm', 'Nét liền mảnh = đã xong']) assert.ok(html.includes(label));
 });
@@ -46,6 +46,7 @@ test('Chuyển động chỉ đổi transform, opacity; giảm chuyển động 
 test('Giảm chuyển động phân biệt bóng bằng halo tĩnh dày gấp đôi và nét giao có mũi tên, chấm đặc', async () => {
   const css = await readFile(new URL('../public/styles.css', import.meta.url), 'utf8');
   const reduced = css.slice(css.lastIndexOf('@media(prefers-reduced-motion:reduce)'));
+  const prefix = ':root:not([data-motion=always]) ';
   const declarations = (text, selector) => {
     const matches = [...text.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
       .filter(match => match[1].split(',').some(part => part.trim() === selector));
@@ -56,21 +57,31 @@ test('Giảm chuyển động phân biệt bóng bằng halo tĩnh dày gấp đ
   const baseWidth = Number(declarations(css, '.map-halo')['stroke-width']);
   assert.equal(baseWidth, 2);
   for (const type of ['root', 'lane', 'run']) {
-    const halo = declarations(reduced, `.map-${type}.activity-working .map-halo`);
+    const halo = declarations(reduced, `${prefix}.map-${type}.activity-working .map-halo`);
     assert.equal(halo.opacity, '1');
     assert.equal(Number(halo['stroke-width']), baseWidth * 2);
     assert.equal(halo['stroke-dasharray'], 'none');
     assert.equal(halo.transform, 'scale(1.12)');
-    assert.equal(declarations(reduced, `.map-${type} .halo-1`).display, 'none!important');
+    assert.equal(declarations(reduced, `${prefix}.map-${type} .halo-1`).display, 'none!important');
   }
-  assert.equal(declarations(reduced, '*').animation, 'none!important');
-  assert.equal(declarations(reduced, '.map-particles').display, 'none!important');
+  assert.equal(declarations(reduced, `${prefix}*`).animation, 'none!important');
+  assert.equal(declarations(reduced, `${prefix}.map-particles`).display, 'none!important');
   for (const mark of ['map-arrow', 'map-end-dot']) {
     assert.equal(declarations(css, `.${mark}`).fill, 'var(--activity-color)');
-    assert.equal(declarations(reduced, `.map-edge.activity-delegating > .${mark}`).display, 'inline');
+    assert.equal(declarations(reduced, `${prefix}.map-edge.activity-delegating > .${mark}`).display, 'inline');
     assert.doesNotMatch(reduced, new RegExp(`activity-working > \\.${mark}`));
   }
   assert.equal(declarations(css, '.map-flow')['stroke-dasharray'], '12 8');
+  // Mọi khối prefers-reduced-motion đều phải chặn bằng :root:not([data-motion=always]) để công tắc "Luôn bật" có tác dụng.
+  const mediaBlocks = [...css.matchAll(/@media\(prefers-reduced-motion:reduce\)\s*\{([\s\S]*?)\n\}/g)];
+  assert.equal(mediaBlocks.length, 2);
+  for (const [, body] of mediaBlocks) {
+    for (const [, selectorList] of body.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{[^{}]*\}/g)) {
+      for (const part of selectorList.split(',').map(s => s.trim()).filter(Boolean)) {
+        assert.ok(part.startsWith(prefix), `Quy tắc reduced-motion thiếu bộ lọc data-motion=always: ${part}`);
+      }
+    }
+  }
 });
 
 test('CSS: hover và focus chỉ đổi vòng chính, không đụng halo hay chấm huy hiệu', async () => {

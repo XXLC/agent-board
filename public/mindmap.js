@@ -634,6 +634,37 @@ function isEditableTarget(target) {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(target.isContentEditable);
 }
 const mediaQuery = window.matchMedia?.('(display-mode: fullscreen)');
+const reducedMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+const MOTION_STORAGE_KEY = 'agent-board-motion';
+function readMotionMode() {
+  try { return globalThis.localStorage?.getItem(MOTION_STORAGE_KEY) === 'always' ? 'always' : 'system'; }
+  catch { return 'system'; }
+}
+function saveMotionMode(mode) {
+  try { globalThis.localStorage?.setItem(MOTION_STORAGE_KEY, mode); }
+  catch { /* Bỏ qua khi trình duyệt chặn bộ nhớ cục bộ. */ }
+}
+let motionMode = readMotionMode();
+function syncMotionControls() {
+  const always = motionMode === 'always';
+  if (always) document.documentElement?.setAttribute?.('data-motion', 'always');
+  else document.documentElement?.removeAttribute?.('data-motion');
+  const toggle = $('map-motion-toggle');
+  if (toggle) {
+    toggle.textContent = always ? 'Hiệu ứng: Luôn bật' : 'Hiệu ứng: Theo hệ thống';
+    toggle.setAttribute('aria-pressed', String(always));
+    toggle.setAttribute('title', always
+      ? 'Đang luôn bật hiệu ứng động; bấm để theo cài đặt hệ thống'
+      : 'Luôn bật hiệu ứng động kể cả khi hệ điều hành tắt');
+  }
+  const notice = $('map-motion-notice');
+  if (notice) notice.hidden = !(Boolean(reducedMotionQuery?.matches) && !always);
+}
+function toggleMotionMode() {
+  motionMode = motionMode === 'always' ? 'system' : 'always';
+  saveMotionMode(motionMode);
+  syncMotionControls();
+}
 function checkBrowserFullscreen() {
   if (document.fullscreenElement || mapOnlySource === 'api' || mapOnlySource === 'fallback') {
     if (mapOnly) refreshViewportOnModeChange();
@@ -668,6 +699,7 @@ document.addEventListener?.('fullscreenchange', () => {
   }
 });
 mediaQuery?.addEventListener?.('change', checkBrowserFullscreen);
+reducedMotionQuery?.addEventListener?.('change', syncMotionControls);
 window.addEventListener('resize', () => { checkBrowserFullscreen(); updateTextScale(); });
 if (typeof ResizeObserver === 'function') new ResizeObserver(updateTextScale).observe(svg);
 $('tab-timeline').addEventListener('click', () => { location.hash = 'dong-thoi-gian'; });
@@ -679,6 +711,7 @@ $('map-center').addEventListener('click', () => center());
 $('map-show-all')?.addEventListener('click', () => center(true));
 $('map-reorder').addEventListener('click', () => draw(true));
 $('map-fullscreen')?.addEventListener('click', toggleFullscreen);
+$('map-motion-toggle')?.addEventListener('click', toggleMotionMode);
 $('map-legend-toggle')?.addEventListener('click', () => {
   if (!mapOnly) return;
   legendOpen = !legendOpen;
@@ -732,6 +765,7 @@ window.boardMindmap = {
     draw(reset);
   },
 };
+syncMotionControls();
 syncFullscreenControls();
 selectTab();
 window.dispatchEvent(new Event('mindmap-ready'));

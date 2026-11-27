@@ -622,3 +622,62 @@ test('DOM bộ đếm dự án có hợp khoảng, độ phủ, token agy và c�
     previous = project;
   }
 });
+
+test('Công tắc hiệu ứng chuyển giữa Theo hệ thống và Luôn bật, lưu localStorage và ẩn/hiện chú thích giảm chuyển động', () => {
+  const storage = new Map();
+  let reduced = true, changeHandler = null;
+  const docAttrs = new Map();
+  const ids = new Map();
+  class Node {
+    constructor(tagName) { this.tagName = tagName; this.children = []; this.attributes = {}; this.events = {}; this.textContent = ''; this.hidden = true; }
+    setAttribute(key, value) { this.attributes[key] = String(value); }
+    removeAttribute(key) { delete this.attributes[key]; }
+    append(...children) { for (const child of children) { child.parent = this; this.children.push(child); } }
+    replaceChildren(...children) { this.children = []; this.append(...children); }
+    addEventListener(key, handler) { this.events[key] = handler; }
+    getBoundingClientRect() { return { x: 0, y: 0, left: 0, top: 0, width: 800, height: 600 }; }
+    setPointerCapture() {}
+    closest() { return null; }
+  }
+  const document = {
+    documentElement: {
+      setAttribute(k, v) { docAttrs.set(k, v); },
+      removeAttribute(k) { docAttrs.delete(k); },
+    },
+    addEventListener() {},
+    createElementNS: (_, tagName) => new Node(tagName),
+    getElementById(id) { if (!ids.has(id)) ids.set(id, new Node()); return ids.get(id); },
+  };
+  const window = {
+    addEventListener() {}, dispatchEvent() {},
+    matchMedia: query => query.includes('prefers-reduced-motion')
+      ? { get matches() { return reduced; }, addEventListener(_, fn) { changeHandler = fn; } }
+      : { matches: false, addEventListener() {} },
+  };
+  const localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) };
+  const context = vm.createContext({ ...modelLabels, ...activity, ...counters, createWakeLock, document, window, localStorage,
+    location: { hash: '#so-do' }, Event: class {}, layoutMindmap, nodeTextRows, compensatedFont, fittedTextWidth, textWidth, rowVisible, Date });
+  vm.runInContext(source, context);
+
+  const toggle = ids.get('map-motion-toggle'), notice = ids.get('map-motion-notice');
+  assert.equal(toggle.textContent, 'Hiệu ứng: Theo hệ thống');
+  assert.equal(toggle.attributes['aria-pressed'], 'false');
+  assert.equal(docAttrs.has('data-motion'), false);
+  assert.equal(notice.hidden, false, 'Phải hiện chú thích khi OS tắt hiệu ứng và chưa chọn Luôn bật');
+
+  toggle.events.click();
+  assert.equal(toggle.textContent, 'Hiệu ứng: Luôn bật');
+  assert.equal(toggle.attributes['aria-pressed'], 'true');
+  assert.equal(docAttrs.get('data-motion'), 'always');
+  assert.equal(storage.get('agent-board-motion'), 'always');
+  assert.equal(notice.hidden, true, 'Phải ẩn chú thích khi đã bật Luôn bật');
+
+  toggle.events.click();
+  assert.equal(toggle.textContent, 'Hiệu ứng: Theo hệ thống');
+  assert.equal(docAttrs.has('data-motion'), false);
+  assert.equal(notice.hidden, false);
+
+  reduced = false;
+  changeHandler();
+  assert.equal(notice.hidden, true, 'Phải ẩn chú thích khi OS không bật giảm chuyển động');
+});

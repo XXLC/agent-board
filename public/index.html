@@ -48,10 +48,12 @@
             <button id="map-show-all" title="Vừa toàn bộ sơ đồ, kể cả các lá">Xem tất cả</button>
             <button id="map-reorder">Sắp xếp lại</button>
             <button id="map-fullscreen" type="button" aria-pressed="false" title="Toàn màn hình chỉ sơ đồ (F11)">Toàn màn hình</button>
+            <button id="map-motion-toggle" type="button" aria-pressed="false" title="Luôn bật hiệu ứng động kể cả khi hệ điều hành tắt">Hiệu ứng: Theo hệ thống</button>
             <button id="map-legend-toggle" type="button" aria-pressed="false" aria-controls="mindmap-legend" hidden>Chú giải</button>
             <span id="wake-lock-status" class="wake-lock-status" hidden></span>
             <span class="muted">Kéo nền để di chuyển. Bấm làn hoặc dự án để thu gọn, mở rộng. Phím F11: toàn màn hình.</span>
           </div>
+          <p id="map-motion-notice" class="map-motion-notice" role="status" hidden>Hệ điều hành đang tắt hiệu ứng động; bấm nút "Hiệu ứng: Theo hệ thống" để chuyển sang "Luôn bật" và xem chuyển động.</p>
           <p id="map-status" class="map-status sr-only" role="status" aria-live="polite"></p>
           <svg id="mindmap" role="group" aria-label="Sơ đồ điều phối các lần giao việc"></svg>
           <p id="mindmap-empty" class="empty" hidden>Chưa có lần giao việc trong khoảng này</p>

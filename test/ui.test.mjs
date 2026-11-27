@@ -345,6 +345,21 @@ test('Làn agy hiện model đẹp và thô; cảnh báo model của hãng khác
   assert.equal(ui.ids.get('detail-fields').children.find(item => item.children[0].textContent === 'Ghi chú model').children[1].textContent, 'model khác tên làn');
 });
 
+test('Thẻ Gemini liệt kê model Gemini mới phát hiện trong 7 ngày và ẩn khi không có; chi tiết ghi chú model mới', () => {
+  const ui = board();
+  ui.evaluate(`
+    const xenon = { id: 'xenon', lane: 'Argon', model: 'gemini-4-xenon-high', kind: 'giao việc', start: end - 60_000, end };
+    state = { lanes: [{ lane: 'Argon', state: 'Rảnh', knownModel: 'gemini-4-xenon-high', models7d: { 'gemini-4-neon-medium': 2, 'gemini-4-xenon-high': 1 } }] };
+    renderCards(); showDetails(xenon);
+  `);
+  assert.equal(ui.evaluate("cardElements.get('Argon').model.textContent"), 'Gemini Xenon · high');
+  assert.equal(ui.evaluate("cardElements.get('Argon').modelSummary.textContent"), 'Model Gemini mới phát hiện: Gemini Xenon');
+  assert.equal(ui.ids.get('detail-fields').children.find(item => item.children[0].textContent === 'Ghi chú model').children[1].textContent,
+    'model mới (chưa có trong danh mục)');
+  ui.evaluate(`state = { lanes: [{ lane: 'Argon', state: 'Rảnh', knownModel: 'gemini-4-neon-medium', models7d: { 'gemini-4-neon-medium': 2 } }] }; renderCards();`);
+  assert.equal(ui.evaluate("cardElements.get('Argon').modelSummary.textContent"), '');
+});
+
 test('Bộ lọc Model đếm tên đẹp trong khoảng và lọc chung dòng thời gian, mindmap và Claude bổ sung', () => {
   const ui = board();
   ui.evaluate(`
