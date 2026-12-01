@@ -18,7 +18,7 @@ Chi tiết từng phần ở [docs/GIAO-DIEN.md](docs/GIAO-DIEN.md).
 
 ## Chạy
 
-Cần Windows (quét tiến trình bằng PowerShell), Node 24+, và ít nhất một trong các nguồn: Claude Code, Codex CLI, Antigravity CLI (`agy`).
+Cần Windows (quét tiến trình bằng PowerShell), Node 24+, và ít nhất một trong các nguồn: Claude Code, Codex CLI, Antigravity CLI (`agy`), Codewhale CLI.
 
 ```powershell
 node --version                # 24 trở lên
@@ -42,9 +42,10 @@ Chỉ đọc, từ thư mục home của người dùng đang chạy:
 
 | Nguồn | Vị trí | Dùng để |
 | --- | --- | --- |
-| Claude Code | `~/.claude/projects/*/*.jsonl` | đoạn hoạt động của Claude, token từng thông điệp, lệnh giao việc `codex exec` / `agy --model` và kết quả |
+| Claude Code | `~/.claude/projects/*/*.jsonl` | đoạn hoạt động của Claude, token từng thông điệp, lệnh giao việc (`codex exec`, `agy --model`, `codewhale exec` / alias `codew`, wrapper `node deepseek-exec.mjs`) và kết quả |
 | Codex | `~/.codex/sessions/**/rollout-*.jsonl`, hai khóa trong `~/.codex/config.toml` | giờ, model, effort, lời nhắc, token tích lũy, kết quả của từng lần Codex chạy |
 | Antigravity (`agy`) | `~/.gemini/antigravity-cli/conversations/*.db` | model, mốc giờ, thư mục làm việc, token (`gen_metadata`) của từng hội thoại |
+| Codewhale | `~/.codewhale/sessions/*.json` | mã phiên, model, thư mục làm việc, mốc giờ, lời nhắc đầu và token (`usage` / `metadata.total_tokens`) của từng phiên |
 | Tiến trình | PowerShell `Get-CimInstance Win32_Process` mỗi 3 giây | tín hiệu "đang chạy" trực tiếp |
 
 Nguyên tắc an toàn (chi tiết ở [docs/KIEN-TRUC.md](docs/KIEN-TRUC.md)): chỉ lắng nghe `127.0.0.1` và từ chối `Host` lạ; lời nhắc được che mẫu bí mật và cắt ngắn, không ghi nội dung hội thoại ra đĩa; dữ liệu từ nguồn đưa vào DOM bằng `textContent`; đường dẫn lấy từ dữ liệu không tin cậy chỉ được đọc trong danh sách cho phép; không giải mã bằng khóa, không đọc keyring, không gọi daemon của agy.
@@ -53,8 +54,8 @@ Nguyên tắc an toàn (chi tiết ở [docs/KIEN-TRUC.md](docs/KIEN-TRUC.md)): 
 
 - Nhiều kết luận là **suy luận** từ cấu trúc dữ liệu không có lược đồ chính thức (hội thoại và số token agy, giờ kết thúc của lệnh chạy nền, ghép lệnh Claude với rollout Codex). Mức tin cậy từng suy luận ghi ở [docs/NGUON-DU-LIEU.md](docs/NGUON-DU-LIEU.md).
 - Mã trạng thái cuối của hội thoại agy không phân biệt thành công với lỗi, nên hội thoại agy đứng riêng giữ trạng thái "chưa rõ"; lần giao từ Claude Code ghép được với hội thoại agy giữ trạng thái mà Claude Code ghi nhận.
-- Làn gắn với hãng, không gắn với một model: làn Gemini chạy mọi model Gemini (Flash là mặc định theo chính sách chọn model, Argon, Carbon, Pro) và làn Antigravity Claude chạy mọi model Claude (Sonnet là mặc định, Opus, Haiku); mỗi lần chạy luôn ghi đúng model của nó, và chỉ model của hãng khác làn mới bị ghi "model khác tên làn".
-- Làn DeepSeek: lần giao nhận diện từ lệnh `codewhale exec` (cả `codewhale.cmd`, alias `codew`) trong bản ghi Claude Code; lần làm đọc từ phiên Codewhale ở `~/.codewhale/sessions`. Tệp phiên chỉ có thời điểm tạo (bằng thời điểm cập nhật) nên thời lượng của lần đọc từ tệp phiên là 0, trạng thái cuối là `unknown`, và token lấy từ `metadata.total_tokens` làm số liệu "chỉ tổng" (hiện "Tổng: N token, số liệu gộp, chưa tách vào/ra"; nhiều khả năng là cộng dồn qua các lượt gọi nhưng chưa đối chiếu với hóa đơn DeepSeek). Lần giao qua wrapper `node deepseek-exec.mjs` (dự án từ `--cwd`) cũng được nhận diện; với tác vụ nền, phiên được ghép vào lần giao khi nằm trong khoảng chạy dù thông báo hoàn tất đến muộn. Lần chạy `exec` không công cụ (câu trả lời thuần) không được Codewhale lưu phiên, nên chỉ thấy qua lệnh Claude.
+- Làn gắn với hãng, không gắn với một model: mọi model `gemini-*` đều thuộc làn Gemini (danh sách chỉ là ví dụ: Flash là mặc định theo chính sách chọn model, Argon, Carbon, Neon, Hydrogen, Pro, Orchestrator) và làn Antigravity Claude chạy mọi model Claude (Sonnet là mặc định, Opus, Haiku); mỗi lần chạy luôn ghi đúng model của nó, và chỉ model của hãng khác làn mới bị ghi "model khác tên làn".
+- Làn DeepSeek: lần giao nhận diện từ lệnh `codewhale exec` (cả `codewhale.cmd`, alias `codew`) trong bản ghi Claude Code; lần làm đọc từ phiên Codewhale ở `~/.codewhale/sessions`. Tệp phiên chỉ có thời điểm tạo (bằng thời điểm cập nhật) nên thời lượng của lần đọc từ tệp phiên là 0, trạng thái cuối là `unknown`, và token lấy từ `metadata.total_tokens` làm số liệu "chỉ tổng" (hiện "Tổng: N token (số liệu gộp của phiên, chưa tách vào/ra)"; nhiều khả năng là cộng dồn qua các lượt gọi nhưng chưa đối chiếu với hóa đơn DeepSeek). Lần giao qua wrapper `node deepseek-exec.mjs` (dự án từ `--cwd`) cũng được nhận diện; với tác vụ nền, phiên được ghép vào lần giao khi nằm trong khoảng chạy dù thông báo hoàn tất đến muộn. Lần chạy `exec` không công cụ (câu trả lời thuần) không được Codewhale lưu phiên, nên chỉ thấy qua lệnh Claude.
 - Chỉ Windows; một số mốc thời gian hiển thị theo giờ Việt Nam (UTC+7).
 
 ## Phát triển

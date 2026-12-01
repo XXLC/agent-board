@@ -18,7 +18,7 @@ Details for each part are in [docs/GIAO-DIEN.md](docs/GIAO-DIEN.md) (in Vietname
 
 ## Running
 
-Requires Windows (process scanning uses PowerShell), Node 24+, and at least one of the sources: Claude Code, Codex CLI, Antigravity CLI (`agy`).
+Requires Windows (process scanning uses PowerShell), Node 24+, and at least one of the sources: Claude Code, Codex CLI, Antigravity CLI (`agy`), Codewhale CLI.
 
 ```powershell
 node --version                # 24 or later
@@ -42,9 +42,10 @@ Read-only, from the running user's home directory:
 
 | Source | Location | Used for |
 | --- | --- | --- |
-| Claude Code | `~/.claude/projects/*/*.jsonl` | Claude activity segments, per-message tokens, `codex exec` / `agy --model` delegation commands and their results |
+| Claude Code | `~/.claude/projects/*/*.jsonl` | Claude activity segments, per-message tokens, delegation commands (`codex exec`, `agy --model`, `codewhale exec` / `codew` alias, `node deepseek-exec.mjs` wrapper) and their results |
 | Codex | `~/.codex/sessions/**/rollout-*.jsonl`, two keys in `~/.codex/config.toml` | timestamps, model, effort, prompt, cumulative tokens, and result of each Codex run |
 | Antigravity (`agy`) | `~/.gemini/antigravity-cli/conversations/*.db` | model, timestamps, working directory, and tokens (`gen_metadata`) of each conversation |
+| Codewhale | `~/.codewhale/sessions/*.json` | session ID, model, working directory, timestamps, first prompt, and tokens (`usage` / `metadata.total_tokens`) of each session |
 | Processes | PowerShell `Get-CimInstance Win32_Process` every 3 seconds | live "running" signal |
 
 Safety principles (details in [docs/KIEN-TRUC.md](docs/KIEN-TRUC.md)): listens only on `127.0.0.1` and rejects unfamiliar `Host` headers; prompts have secret patterns redacted and are truncated, and no conversation content is written to disk; source data is inserted into the DOM via `textContent`; file paths taken from untrusted data are read only within an allowlist; no key-based decryption, no keyring reads, and no calls to the agy daemon.
@@ -53,8 +54,8 @@ Safety principles (details in [docs/KIEN-TRUC.md](docs/KIEN-TRUC.md)): listens o
 
 - Several conclusions are **inferred** from data structures without an official schema (agy conversations and token counts, end times of background commands, matching Claude commands to Codex rollouts). The confidence level of each inference is documented in [docs/NGUON-DU-LIEU.md](docs/NGUON-DU-LIEU.md).
 - The final status code of an agy conversation does not distinguish success from error, so standalone agy conversations keep the "chưa rõ" (unknown) status; Claude Code delegations matched to an agy conversation keep the status recorded by Claude Code.
-- Lanes are tied to the provider rather than a single model: the Gemini lane runs all Gemini models (Flash by default under the model selection policy, Argon, Carbon, Pro) and the Antigravity Claude lane runs all Claude models (Sonnet by default, Opus, Haiku); each run always records its actual model, and only a model from a different provider than the lane is marked "model khác tên làn" (model differs from lane).
-- DeepSeek lane: delegations are detected from `codewhale exec` commands (including `codewhale.cmd` and the `codew` alias) in Claude Code logs; executions are read from Codewhale sessions in `~/.codewhale/sessions`. Session files only store a creation timestamp (equal to the update timestamp), so runs read from session files have a duration of 0, a final status of `unknown`, and tokens taken from `metadata.total_tokens` as a "total-only" figure (shown as "Tổng: N token, số liệu gộp, chưa tách vào/ra", meaning "Total: N tokens, combined figure, input/output not split"; likely cumulative across turns, though not yet reconciled against DeepSeek billing). Delegations via the `node deepseek-exec.mjs` wrapper (project from `--cwd`) are also detected; for background tasks, a session is matched to the delegation when it falls within the run window even if the completion notification arrives late. Toolless `exec` runs (plain replies) are not saved as sessions by Codewhale, so they are only visible through the Claude command.
+- Lanes are tied to the provider rather than a single model: all `gemini-*` models belong to the Gemini lane (the list is only an example: Flash by default under the model selection policy, Argon, Carbon, Neon, Hydrogen, Pro, Orchestrator) and the Antigravity Claude lane runs all Claude models (Sonnet by default, Opus, Haiku); each run always records its actual model, and only a model from a different provider than the lane is marked "model khác tên làn" (model differs from lane).
+- DeepSeek lane: delegations are detected from `codewhale exec` commands (including `codewhale.cmd` and the `codew` alias) in Claude Code logs; executions are read from Codewhale sessions in `~/.codewhale/sessions`. Session files only store a creation timestamp (equal to the update timestamp), so runs read from session files have a duration of 0, a final status of `unknown`, and tokens taken from `metadata.total_tokens` as a "total-only" figure (shown as "Tổng: N token (số liệu gộp của phiên, chưa tách vào/ra)", meaning "Total: N tokens (combined session figure, input/output not split)"; likely cumulative across turns, though not yet reconciled against DeepSeek billing). Delegations via the `node deepseek-exec.mjs` wrapper (project from `--cwd`) are also detected; for background tasks, a session is matched to the delegation when it falls within the run window even if the completion notification arrives late. Toolless `exec` runs (plain replies) are not saved as sessions by Codewhale, so they are only visible through the Claude command.
 - Windows only; some timestamps are displayed in Vietnam time (UTC+7).
 
 ## Development
