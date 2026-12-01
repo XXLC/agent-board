@@ -1,10 +1,11 @@
 # Agent Board: hướng dẫn cho agent và người đóng góp
 
-Bảng web cục bộ theo dõi Claude Code, Codex, Antigravity Claude, Gemini và DeepSeek (Codewhale). Tổng quan ở [README.md](README.md); kiến trúc, nguồn dữ liệu, giao diện, kiểm thử ở [docs/](docs/). Tệp này là bản gốc; `CLAUDE.md` và `GEMINI.md` chỉ trỏ về đây kèm vài ghi chú riêng của từng công cụ.
+Bảng web cục bộ theo dõi Claude Code, Codex, Antigravity Claude, Gemini và DeepSeek (Codewhale). Tổng quan ở [README.vi.md](README.vi.md) (tiếng Anh: [README.md](README.md)); kiến trúc, nguồn dữ liệu, giao diện, kiểm thử ở [docs/](docs/). Tệp này là bản gốc; `CLAUDE.md` và `GEMINI.md` chỉ trỏ về đây kèm vài ghi chú riêng của từng công cụ.
 
 ## Quy tắc bắt buộc
 
 - Chữ, nhận xét mã, thông báo, commit: tiếng Việt có dấu đầy đủ. Không emoji.
+- Ngoại lệ của quy tắc tiếng Việt: `README.md` (tiếng Anh) và `README.vi.md` (tiếng Việt) phải giữ đồng bộ nội dung.
 - YAGNI, KISS, DRY. Không gói ngoài (zero dependency), không CDN, không font ngoài, không gọi mạng. Node 24 trở lên (dùng `node:sqlite`). Không thêm tính năng ngoài yêu cầu.
 - Mã mới không dài dòng bất thường (tránh dòng trên 200 ký tự); CSS định dạng nhiều dòng, một khai báo một dòng.
 - Quy tắc chung của workspace nếu có (`AGENTS.md` ở thư mục cha) vẫn áp dụng.

@@ -1,73 +1,81 @@
+English | [Tiếng Việt](README.vi.md)
+
 # Agent Board
 
-Bảng theo dõi cục bộ cho các phiên AI lập trình đang chạy trên máy: **Claude Code**, **Codex**, **Antigravity Claude** (Claude chạy qua agy), **Gemini** (Gemini chạy qua agy) và **DeepSeek** (Codewhale CLI). Trả lời ba câu hỏi: ai đang làm việc gì ngay lúc này, Claude đã giao việc cho ai và kết quả ra sao, và lịch sử các lần giao việc theo thời gian và theo dự án.
+A local dashboard for AI coding sessions running on your machine: **Claude Code**, **Codex**, **Antigravity Claude** (Claude running via agy), **Gemini** (Gemini running via agy), and **DeepSeek** (Codewhale CLI). It answers three questions: who is working on what right now, whom Claude has delegated tasks to and how they turned out, and the history of delegations over time and across projects.
 
-Trang web chạy ở `http://127.0.0.1:8090`, chỉ đọc dữ liệu có sẵn trên máy, không gọi dịch vụ ngoài, không cài gói (Node 24 trở lên, dùng `node:sqlite` có sẵn).
+The web page runs at `http://127.0.0.1:8090`, only reads data already on the machine, makes no external network calls, and installs no packages (Node 24 or later, using the built-in `node:sqlite`). The web interface and the documentation in `docs/` are in Vietnamese.
 
-## Có gì trên trang
+## What is on the page
 
-- **Thẻ trạng thái và bộ đếm** cho từng làn: đang chạy hay rảnh, model và mức suy luận, việc đang làm, dự án, thời lượng và tổng token 24 giờ (kèm dải chip 24 giờ và dải chip theo khoảng/bộ lọc đang chọn). Thẻ Codex có thêm dòng "Cấu hình hiện tại".
-- **Dòng thời gian**: mỗi làn một hàng, mỗi lần giao việc là một thanh (thành công, lỗi, hết quota, đang chạy, chưa rõ phân biệt bằng hoa văn chứ không chỉ bằng màu). Khoảng 6 giờ, 24 giờ, 7 ngày, 30 ngày; lọc theo làn, model, dự án, giao chéo.
-- **Sơ đồ** kiểu mindmap tỏa tròn: Claude ở giữa, bốn nhánh Codex, Antigravity Claude, Gemini, DeepSeek, rồi dự án, rồi từng lần giao; kích thước bóng theo thứ bậc `gốc > làn > dự án > lá` kèm bộ đếm thời gian/token và cỡ chữ bù theo mức thu phóng. Có nút "Căn giữa" (vừa phần lõi), "Xem tất cả" (vừa cả lá), và chế độ **Toàn màn hình chỉ sơ đồ** (`F11`, thoát bằng `Esc`, giữ màn hình sáng bằng Screen Wake Lock).
-- **Giao chéo dự án**: khi Claude ở dự án A giao việc cho model làm việc ở dự án B, thẻ ghi "A → B", thanh và lá có mũi tên nhỏ, sơ đồ hiện đường cong nét đứt nối sang dự án đích (tự hiện khi đang chạy hoặc khi bấm vào lá), panel chi tiết nêu rõ cả hai dự án, và có bộ lọc riêng.
-- Cập nhật trực tiếp qua SSE, giao diện sáng/tối, hỗ trợ giảm chuyển động và bàn phím, dùng được trên màn hình hẹp.
+- **Status cards and counters** for each lane: running or idle, model and reasoning effort, current task, project, duration, and 24-hour total tokens (along with a 24-hour chip strip and a chip strip for the selected range/filters). The Codex card also includes a "Cấu hình hiện tại" (Current configuration) line.
+- **Timeline** ("Dòng thời gian"): one row per lane, one bar per delegation (success, error, out of quota, running, and unknown are distinguished by patterns rather than color alone). Time ranges of 6 hours ("6 giờ"), 24 hours ("24 giờ"), 7 days ("7 ngày"), and 30 days ("30 ngày"); filters by lane ("Làn"), model ("Model"), project ("Dự án"), and cross-project ("Giao chéo").
+- **Diagram** ("Sơ đồ"), a radial mindmap: Claude at the center, four branches for Codex, Antigravity Claude, Gemini, and DeepSeek, then projects, then individual delegations; node sizes follow the hierarchy `root > lane > project > leaf` with time/token counters and zoom-compensated font sizes. Includes "Căn giữa" (Center, fits the core), "Xem tất cả" (Show all, fits all leaves), and a **diagram-only fullscreen** mode ("Toàn màn hình" / `F11`, exit with `Esc`, keeps the screen awake via Screen Wake Lock).
+- **Cross-project delegation**: when Claude in project A delegates a task to a model working in project B, the card shows "A → B", the bar and leaf carry a small arrow, the diagram draws a dashed curved line to the target project (shown automatically while running or when clicking the leaf), the detail panel states both projects, and there is a dedicated filter ("Giao chéo").
+- Live updates over SSE, light/dark theme, reduced-motion and keyboard support, usable on narrow screens.
 
-Chi tiết từng phần ở [docs/GIAO-DIEN.md](docs/GIAO-DIEN.md).
+Details for each part are in [docs/GIAO-DIEN.md](docs/GIAO-DIEN.md) (in Vietnamese).
 
-## Chạy
+## Running
 
-Cần Windows (quét tiến trình bằng PowerShell), Node 24+, và ít nhất một trong các nguồn: Claude Code, Codex CLI, Antigravity CLI (`agy`).
+Requires Windows (process scanning uses PowerShell), Node 24+, and at least one of the sources: Claude Code, Codex CLI, Antigravity CLI (`agy`).
 
 ```powershell
-node --version                # 24 trở lên
-node server.mjs               # chạy ở foreground, Ctrl+C để dừng
+node --version                # 24 or later
+node server.mjs               # run in foreground, Ctrl+C to stop
 ```
 
-Lệnh `agent-board` chạy nền (thêm thư mục `bin` vào PATH người dùng một lần, rồi mở cửa sổ dòng lệnh mới):
+Background `agent-board` command (add the `bin` directory to your user `PATH` once, then open a new command-line window):
 
 ```powershell
-agent-board start      # chạy nền, nhật ký ở .cache\server.log
-agent-board stop       # dừng
+agent-board start      # run in background, log at .cache\server.log
+agent-board stop       # stop
 agent-board restart
-agent-board status     # mã thoát 0 = đang chạy, 3 = không chạy
+agent-board status     # exit code 0 = running, 3 = not running
 ```
 
-Đổi cổng bằng biến môi trường `AGENT_BOARD_PORT` (mặc định 8090). Lượt quét đầu mất vài giây (khoảng 480 MB bản ghi); trang hiện tiến độ trong lúc quét.
+Change the port with the `AGENT_BOARD_PORT` environment variable (default 8090). The initial scan takes a few seconds (around 480 MB of logs); the page shows progress while scanning.
 
-## Dữ liệu và quyền riêng tư
+## Data and privacy
 
-Chỉ đọc, từ thư mục home của người dùng đang chạy:
+Read-only, from the running user's home directory:
 
-| Nguồn | Vị trí | Dùng để |
+| Source | Location | Used for |
 | --- | --- | --- |
-| Claude Code | `~/.claude/projects/*/*.jsonl` | đoạn hoạt động của Claude, token từng thông điệp, lệnh giao việc `codex exec` / `agy --model` và kết quả |
-| Codex | `~/.codex/sessions/**/rollout-*.jsonl`, hai khóa trong `~/.codex/config.toml` | giờ, model, effort, lời nhắc, token tích lũy, kết quả của từng lần Codex chạy |
-| Antigravity (`agy`) | `~/.gemini/antigravity-cli/conversations/*.db` | model, mốc giờ, thư mục làm việc, token (`gen_metadata`) của từng hội thoại |
-| Tiến trình | PowerShell `Get-CimInstance Win32_Process` mỗi 3 giây | tín hiệu "đang chạy" trực tiếp |
+| Claude Code | `~/.claude/projects/*/*.jsonl` | Claude activity segments, per-message tokens, `codex exec` / `agy --model` delegation commands and their results |
+| Codex | `~/.codex/sessions/**/rollout-*.jsonl`, two keys in `~/.codex/config.toml` | timestamps, model, effort, prompt, cumulative tokens, and result of each Codex run |
+| Antigravity (`agy`) | `~/.gemini/antigravity-cli/conversations/*.db` | model, timestamps, working directory, and tokens (`gen_metadata`) of each conversation |
+| Processes | PowerShell `Get-CimInstance Win32_Process` every 3 seconds | live "running" signal |
 
-Nguyên tắc an toàn (chi tiết ở [docs/KIEN-TRUC.md](docs/KIEN-TRUC.md)): chỉ lắng nghe `127.0.0.1` và từ chối `Host` lạ; lời nhắc được che mẫu bí mật và cắt ngắn, không ghi nội dung hội thoại ra đĩa; dữ liệu từ nguồn đưa vào DOM bằng `textContent`; đường dẫn lấy từ dữ liệu không tin cậy chỉ được đọc trong danh sách cho phép; không giải mã bằng khóa, không đọc keyring, không gọi daemon của agy.
+Safety principles (details in [docs/KIEN-TRUC.md](docs/KIEN-TRUC.md)): listens only on `127.0.0.1` and rejects unfamiliar `Host` headers; prompts have secret patterns redacted and are truncated, and no conversation content is written to disk; source data is inserted into the DOM via `textContent`; file paths taken from untrusted data are read only within an allowlist; no key-based decryption, no keyring reads, and no calls to the agy daemon.
 
-## Giới hạn cần biết
+## Known limitations
 
-- Nhiều kết luận là **suy luận** từ cấu trúc dữ liệu không có lược đồ chính thức (hội thoại và số token agy, giờ kết thúc của lệnh chạy nền, ghép lệnh Claude với rollout Codex). Mức tin cậy từng suy luận ghi ở [docs/NGUON-DU-LIEU.md](docs/NGUON-DU-LIEU.md).
-- Mã trạng thái cuối của hội thoại agy không phân biệt thành công với lỗi, nên các lần agy giữ trạng thái "chưa rõ".
-- Làn gắn với hãng, không gắn với một model: làn Gemini chạy mọi model Gemini (Flash là mặc định theo chính sách chọn model, Argon, Carbon, Pro) và làn Antigravity Claude chạy mọi model Claude (Sonnet là mặc định, Opus, Haiku); mỗi lần chạy luôn ghi đúng model của nó, và chỉ model của hãng khác làn mới bị ghi "model khác tên làn".
-- Làn DeepSeek: lần giao nhận diện từ lệnh `codewhale exec` (cả `codewhale.cmd`, alias `codew`) trong bản ghi Claude Code; lần làm đọc từ phiên Codewhale ở `~/.codewhale/sessions`. Tệp phiên chỉ có thời điểm tạo (bằng thời điểm cập nhật) nên thời lượng của lần đọc từ tệp phiên là 0, trạng thái cuối là `unknown`, và token lấy từ `metadata.total_tokens` làm số liệu "chỉ tổng" (hiện "Tổng: N token, số liệu gộp, chưa tách vào/ra"; nhiều khả năng là cộng dồn qua các lượt gọi nhưng chưa đối chiếu với hóa đơn DeepSeek). Lần giao qua wrapper `node deepseek-exec.mjs` (dự án từ `--cwd`) cũng được nhận diện; với tác vụ nền, phiên được ghép vào lần giao khi nằm trong khoảng chạy dù thông báo hoàn tất đến muộn. Lần chạy `exec` không công cụ (câu trả lời thuần) không được Codewhale lưu phiên, nên chỉ thấy qua lệnh Claude.
-- Chỉ Windows; một số mốc thời gian hiển thị theo giờ Việt Nam (UTC+7).
+- Several conclusions are **inferred** from data structures without an official schema (agy conversations and token counts, end times of background commands, matching Claude commands to Codex rollouts). The confidence level of each inference is documented in [docs/NGUON-DU-LIEU.md](docs/NGUON-DU-LIEU.md).
+- The final status code of an agy conversation does not distinguish success from error, so standalone agy conversations keep the "chưa rõ" (unknown) status; Claude Code delegations matched to an agy conversation keep the status recorded by Claude Code.
+- Lanes are tied to the provider rather than a single model: the Gemini lane runs all Gemini models (Flash by default under the model selection policy, Argon, Carbon, Pro) and the Antigravity Claude lane runs all Claude models (Sonnet by default, Opus, Haiku); each run always records its actual model, and only a model from a different provider than the lane is marked "model khác tên làn" (model differs from lane).
+- DeepSeek lane: delegations are detected from `codewhale exec` commands (including `codewhale.cmd` and the `codew` alias) in Claude Code logs; executions are read from Codewhale sessions in `~/.codewhale/sessions`. Session files only store a creation timestamp (equal to the update timestamp), so runs read from session files have a duration of 0, a final status of `unknown`, and tokens taken from `metadata.total_tokens` as a "total-only" figure (shown as "Tổng: N token, số liệu gộp, chưa tách vào/ra", meaning "Total: N tokens, combined figure, input/output not split"; likely cumulative across turns, though not yet reconciled against DeepSeek billing). Delegations via the `node deepseek-exec.mjs` wrapper (project from `--cwd`) are also detected; for background tasks, a session is matched to the delegation when it falls within the run window even if the completion notification arrives late. Toolless `exec` runs (plain replies) are not saved as sessions by Codewhale, so they are only visible through the Claude command.
+- Windows only; some timestamps are displayed in Vietnam time (UTC+7).
 
-## Phát triển
+## Development
 
 ```powershell
-npm test                                  # hoặc: node --test
-node scripts/fingerprint.mjs <ra.json> <mốc_cắt_epoch_ms>   # cổng kiểm hồi quy
+npm test                                  # or: node --test
+node scripts/fingerprint.mjs <out.json> <cutoff_epoch_ms>   # regression gate
 ```
 
-Bộ kiểm thử dùng dữ liệu tổng hợp, không đụng bản ghi thật. Trước khi sửa phần quét hoặc ghép dữ liệu, chụp "dấu vân tay" kết quả rồi so lại sau khi sửa; xem [docs/KIEM-THU.md](docs/KIEM-THU.md). Quy tắc cho người và agent làm việc trong repo này ở [AGENTS.md](AGENTS.md). Sự cố thường gặp ở [docs/XU-LY-SU-CO.md](docs/XU-LY-SU-CO.md).
+The test suite uses synthetic data and never touches real logs. Before modifying scanning or merging logic, capture a result "fingerprint" and compare it afterwards; see [docs/KIEM-THU.md](docs/KIEM-THU.md). Rules for people and agents working in this repo are in [AGENTS.md](AGENTS.md) (in Vietnamese). Common issues are in [docs/XU-LY-SU-CO.md](docs/XU-LY-SU-CO.md).
 
-## Tài liệu
+## Documentation
 
-- [docs/KIEN-TRUC.md](docs/KIEN-TRUC.md): luồng dữ liệu, tiến trình và luồng phụ, API, bảo mật, hiệu năng.
-- [docs/NGUON-DU-LIEU.md](docs/NGUON-DU-LIEU.md): từng nguồn, quy tắc ghép, dự án, lời nhắc, model, độ tin cậy.
-- [docs/GIAO-DIEN.md](docs/GIAO-DIEN.md): thẻ, dòng thời gian, sơ đồ, trạng thái giao/làm, trợ năng.
-- [docs/KIEM-THU.md](docs/KIEM-THU.md): bộ test, cổng hồi quy bằng hash, đo hiệu năng, kiểm giao diện bằng trình duyệt.
-- [docs/XU-LY-SU-CO.md](docs/XU-LY-SU-CO.md): các bẫy đã gặp và cách xử lý.
+All documentation files in `docs/` are in Vietnamese:
+
+- [docs/KIEN-TRUC.md](docs/KIEN-TRUC.md): data flow, processes and worker threads, API, security, performance.
+- [docs/NGUON-DU-LIEU.md](docs/NGUON-DU-LIEU.md): each source, matching rules, projects, prompts, models, confidence levels.
+- [docs/GIAO-DIEN.md](docs/GIAO-DIEN.md): cards, timeline, diagram, delegating/working states, accessibility.
+- [docs/KIEM-THU.md](docs/KIEM-THU.md): test suite, hash-based regression gate, performance profiling, browser UI checks.
+- [docs/XU-LY-SU-CO.md](docs/XU-LY-SU-CO.md): pitfalls encountered and how to handle them.
+
+## License
+
+MIT. See the [LICENSE](LICENSE) file.

@@ -75,9 +75,9 @@ test('Gốc project khớp slug dù cwd lang thang ra ngoài và không còn là
   }, {
     source: 'claude', projectKey: 'd--Programs-LangThang', cwds: ['E:/Khac', 'F:/Nua'],
   }];
-  const [onehealth, fallback, lost] = projectCatalog(entries);
-  assert.equal(onehealth.projectPath, 'D:/Workspace/Nhom/Mau/DuAn_A');
-  assert.equal(onehealth.projectLabel, 'DuAn_A');
+  const [matched, fallback, lost] = projectCatalog(entries);
+  assert.equal(matched.projectPath, 'D:/Workspace/Nhom/Mau/DuAn_A');
+  assert.equal(matched.projectLabel, 'DuAn_A');
   assert.equal(fallback.projectPath, 'D:/Programs/Goc');
   assert.equal(lost.projectPath, ''); assert.equal(lost.projectLabel, 'd--Programs-LangThang');
 });

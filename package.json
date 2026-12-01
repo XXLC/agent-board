@@ -1,7 +1,8 @@
 {
   "name": "agent-board",
   "version": "0.1.0",
-  "description": "Bảng web cục bộ theo dõi Claude Code, Codex, Antigravity Opus và Gemini Argon đang làm việc",
+  "description": "Local web dashboard tracking Claude Code, Codex, Antigravity Claude, Gemini, and DeepSeek / Bảng web cục bộ theo dõi Claude Code, Codex, Antigravity Claude, Gemini và DeepSeek",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "engines": {
