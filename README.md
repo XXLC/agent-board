@@ -4,7 +4,7 @@ English | [Tiếng Việt](README.vi.md)
 
 A local dashboard for AI coding sessions running on your machine: **Claude Code**, **Codex**, **Antigravity Claude** (Claude running via agy), **Gemini** (Gemini running via agy), and **DeepSeek** (Codewhale CLI). It answers three questions: who is working on what right now, whom Claude has delegated tasks to and how they turned out, and the history of delegations over time and across projects.
 
-The web page runs at `http://127.0.0.1:8090`, only reads data already on the machine, makes no external network calls, and installs no packages (Node 24 or later, using the built-in `node:sqlite`). The web interface and the documentation in `docs/` are in Vietnamese.
+The web page runs at `http://127.0.0.1:8090`, only reads data already on the machine, makes no external network calls, and installs no packages (Node 24 or later, using the built-in `node:sqlite`). The web interface is in Vietnamese; documentation defaults to English in `docs/` (with a Vietnamese version in `docs/vi/`).
 
 ## What is on the page
 
@@ -14,7 +14,7 @@ The web page runs at `http://127.0.0.1:8090`, only reads data already on the mac
 - **Cross-project delegation**: when Claude in project A delegates a task to a model working in project B, the card shows "A → B", the bar and leaf carry a small arrow, the diagram draws a dashed curved line to the target project (shown automatically while running or when clicking the leaf), the detail panel states both projects, and there is a dedicated filter ("Giao chéo").
 - Live updates over SSE, light/dark theme, reduced-motion and keyboard support, usable on narrow screens.
 
-Details for each part are in [docs/GIAO-DIEN.md](docs/GIAO-DIEN.md) (in Vietnamese).
+Details for each part are in [docs/USER-INTERFACE.md](docs/USER-INTERFACE.md).
 
 ## Running
 
@@ -48,14 +48,14 @@ Read-only, from the running user's home directory:
 | Codewhale | `~/.codewhale/sessions/*.json` | session ID, model, working directory, timestamps, first prompt, and tokens (`usage` / `metadata.total_tokens`) of each session |
 | Processes | PowerShell `Get-CimInstance Win32_Process` every 3 seconds | live "running" signal |
 
-Safety principles (details in [docs/KIEN-TRUC.md](docs/KIEN-TRUC.md)): listens only on `127.0.0.1` and rejects unfamiliar `Host` headers; prompts have secret patterns redacted and are truncated, and no conversation content is written to disk; source data is inserted into the DOM via `textContent`; file paths taken from untrusted data are read only within an allowlist; no key-based decryption, no keyring reads, and no calls to the agy daemon.
+Safety principles (details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)): listens only on `127.0.0.1` and rejects unfamiliar `Host` headers; prompts have secret patterns redacted and are truncated, and no conversation content is written to disk; source data is inserted into the DOM via `textContent`; file paths taken from untrusted data are read only within an allowlist; no key-based decryption, no keyring reads, and no calls to the agy daemon.
 
 ## Known limitations
 
-- Several conclusions are **inferred** from data structures without an official schema (agy conversations and token counts, end times of background commands, matching Claude commands to Codex rollouts). The confidence level of each inference is documented in [docs/NGUON-DU-LIEU.md](docs/NGUON-DU-LIEU.md).
+- Several conclusions are **inferred** from data structures without an official schema (agy conversations and token counts, end times of background commands, matching Claude commands to Codex rollouts). The confidence level of each inference is documented in [docs/DATA-SOURCES.md](docs/DATA-SOURCES.md).
 - The final status code of an agy conversation does not distinguish success from error, so standalone agy conversations keep the "chưa rõ" (unknown) status; Claude Code delegations matched to an agy conversation keep the status recorded by Claude Code.
 - Lanes are tied to the provider rather than a single model: all `gemini-*` models belong to the Gemini lane (the list is only an example: Flash by default under the model selection policy, Argon, Carbon, Neon, Hydrogen, Pro, Orchestrator) and the Antigravity Claude lane runs all Claude models (Sonnet by default, Opus, Haiku); each run always records its actual model, and only a model from a different provider than the lane is marked "model khác tên làn" (model differs from lane).
-- DeepSeek lane: delegations are detected from `codewhale exec` commands (including `codewhale.cmd` and the `codew` alias) in Claude Code logs; executions are read from Codewhale sessions in `~/.codewhale/sessions`. Session files only store a creation timestamp (equal to the update timestamp), so runs read from session files have a duration of 0, a final status of `unknown`, and tokens taken from `metadata.total_tokens` as a "total-only" figure (shown as "Tổng: N token (số liệu gộp của phiên, chưa tách vào/ra)", meaning "Total: N tokens (combined session figure, input/output not split)"; likely cumulative across turns, though not yet reconciled against DeepSeek billing). Delegations via the `node deepseek-exec.mjs` wrapper (project from `--cwd`) are also detected; for background tasks, a session is matched to the delegation when it falls within the run window even if the completion notification arrives late. Toolless `exec` runs (plain replies) are not saved as sessions by Codewhale, so they are only visible through the Claude command.
+- DeepSeek lane: delegations are detected from `codewhale exec` commands (including `codewhale.cmd` and the `codew` alias) in Claude Code logs; executions are read from Codewhale sessions in `~/.codewhale/sessions`. For session files, the scanner derives the time span from `metadata.created_at`, `metadata.updated_at`, and `journal.entries[].created_at`, and shifts the start back by `metadata.cumulative_turn_secs` when positive; however, in measured real data (2026-11-12), `created_at` equals `updated_at` and `cumulative_turn_secs > 0` has not yet been observed in practice (so its semantics remain unverified), leaving standalone sessions without distinct `journal.entries` timestamps with a duration of 0 (when merged with a Claude command, the time span combines both sources). Standalone sessions keep a final status of `unknown`; tokens are read from a detailed `usage` block if present (not yet observed in practice), and otherwise taken from `metadata.total_tokens` as a "total-only" figure (shown as "Tổng: N token (số liệu gộp của phiên, chưa tách vào/ra)", meaning "Total: N tokens (combined session figure, input/output not split)"; likely cumulative across turns, though not yet reconciled against DeepSeek billing). Delegations via the `node deepseek-exec.mjs` wrapper (project from `--cwd`) are also detected; for background tasks, a session is matched to the delegation when it falls within the run window even if the completion notification arrives late. Toolless `exec` runs (plain replies) are not saved as sessions by Codewhale, so they are only visible through the Claude command.
 - Windows only; some timestamps are displayed in Vietnam time (UTC+7).
 
 ## Development
@@ -65,17 +65,17 @@ npm test                                  # or: node --test
 node scripts/fingerprint.mjs <out.json> <cutoff_epoch_ms>   # regression gate
 ```
 
-The test suite uses synthetic data and never touches real logs. Before modifying scanning or merging logic, capture a result "fingerprint" and compare it afterwards; see [docs/KIEM-THU.md](docs/KIEM-THU.md). Rules for people and agents working in this repo are in [AGENTS.md](AGENTS.md) (in Vietnamese). Common issues are in [docs/XU-LY-SU-CO.md](docs/XU-LY-SU-CO.md).
+The test suite uses synthetic data and never touches real logs. Before modifying scanning or merging logic, capture a result "fingerprint" and compare it afterwards; see [docs/TESTING.md](docs/TESTING.md). Rules for people and agents working in this repo are in [AGENTS.md](AGENTS.md) (in Vietnamese). Common issues are in [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## Documentation
 
-All documentation files in `docs/` are in Vietnamese:
+English documentation (default) is in `docs/` (Vietnamese version in `docs/vi/`):
 
-- [docs/KIEN-TRUC.md](docs/KIEN-TRUC.md): data flow, processes and worker threads, API, security, performance.
-- [docs/NGUON-DU-LIEU.md](docs/NGUON-DU-LIEU.md): each source, matching rules, projects, prompts, models, confidence levels.
-- [docs/GIAO-DIEN.md](docs/GIAO-DIEN.md): cards, timeline, diagram, delegating/working states, accessibility.
-- [docs/KIEM-THU.md](docs/KIEM-THU.md): test suite, hash-based regression gate, performance profiling, browser UI checks.
-- [docs/XU-LY-SU-CO.md](docs/XU-LY-SU-CO.md): pitfalls encountered and how to handle them.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): data flow, processes and worker threads, API, security, performance.
+- [docs/DATA-SOURCES.md](docs/DATA-SOURCES.md): each source, matching rules, projects, prompts, models, confidence levels.
+- [docs/USER-INTERFACE.md](docs/USER-INTERFACE.md): cards, timeline, diagram, delegating/working states, accessibility.
+- [docs/TESTING.md](docs/TESTING.md): test suite, hash-based regression gate, performance profiling, browser UI checks.
+- [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): pitfalls encountered and how to handle them.
 
 ## License
 

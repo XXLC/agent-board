@@ -1,5 +1,7 @@
 # Xử lý sự cố
 
+[English](../TROUBLESHOOTING.md) | Tiếng Việt
+
 ## Server
 
 | Triệu chứng | Nguyên nhân thường gặp | Cách xử lý |
@@ -20,12 +22,12 @@
 
 ## Dữ liệu
 
-- **"Chưa đọc được token" nghĩa là gì**: khác với `"0 token"` (nguồn có số liệu hợp lệ và tổng bằng 0). `"Chưa đọc được token"` hiện khi không có lần chạy nào trong phạm vi có số liệu token (`runsWithTokens = 0`, hoặc `run.tokens = null`). Ở hai làn `Opus`/`Argon` (`agy`), lý do thường là hội thoại chưa có lần gọi model nào hoàn tất để ghi khối `usage` vào `gen_metadata`; ở `Claude`/`Codex`, lý do thường là lệnh giao việc `claude-tool` chưa ghép được với rollout/DB, tệp rollout chưa ghi sự kiện `token_count` / `token_usage_record`, hoặc lần chạy chỉ phát hiện qua tiến trình.
+- **"Chưa đọc được token" nghĩa là gì**: khác với `"0 token"` (nguồn có số liệu hợp lệ và tổng bằng 0). `"Chưa đọc được token"` hiện khi không có lần chạy nào trong phạm vi có số liệu token (`runsWithTokens = 0`, hoặc `run.tokens = null`). Ở hai làn `Opus`/`Argon` (`agy`), lý do thường là hội thoại chưa có lần gọi model nào hoàn tất để ghi khối `usage` vào `gen_metadata`; ở làn `DeepSeek`, lý do thường là chưa có tệp phiên Codewhale nào để lấy token (lần chạy `codewhale exec` không có `--auto` không được lưu phiên, đầu ra lệnh chưa quan sát thấy khối `usage`), lệnh giao chưa ghép được phiên, hoặc tệp phiên chưa có `metadata.total_tokens > 0`; ở `Claude`/`Codex`, lý do thường là lệnh giao việc `claude-tool` chưa ghép được với rollout/DB, tệp rollout chưa ghi sự kiện `token_count` / `token_usage_record`, hoặc lần chạy chỉ phát hiện qua tiến trình.
 - **Kết thúc ở tương lai, thanh dài bất thường**: mốc giờ agy lấy sai. Mốc chỉ được lấy ở trường đầu `steps.metadata` và bị chặn bởi mtime cộng 60 giây (xem [NGUON-DU-LIEU.md](NGUON-DU-LIEU.md)). Đừng quét byte sâu.
 - **Lời nhắc Codex là `2` hoặc `*`**: toán tử chuyển hướng bị lấy làm lời nhắc. Bộ phân tích phải bỏ qua `2>&1`, `*>`, `>`, `|`.
 - **Mọi dự án hiện là slug thô (`d--...`)**: gốc project không suy ra được vì cwd lang thang; phải chọn cwd có slug khớp đúng tên thư mục.
 - **Làn Gemini có model Flash, làn Antigravity Claude có Sonnet**: không phải lỗi; làn gắn với hãng, model ghi theo từng lần chạy. Chỉ model của hãng khác làn mới bị ghi "model khác tên làn".
-- **Làn DeepSeek có thời lượng 0, token chỉ có tổng gộp (không tách vào/ra) và dự án "Không rõ dự án" ở các lần đọc từ phiên Codewhale**: không phải lỗi; tệp phiên chỉ có một mốc thời gian, chưa rõ nghĩa của `metadata.total_tokens` (không đoán), và chưa ghép được với phiên Claude đã giao khi việc do phiên khác (agy, Codex) giao.
+- **Làn DeepSeek có thời lượng 0, token chỉ có tổng gộp (không tách vào/ra) và dự án "Không rõ dự án" ở các lần đọc từ phiên Codewhale**: không phải lỗi; mã lấy khoảng giờ từ `metadata.created_at`, `metadata.updated_at` và `journal.entries[].created_at` (kèm lùi giờ bắt đầu theo `metadata.cumulative_turn_secs` khi dương, chưa quan sát thật), nhưng trên dữ liệu thật đã đo (12/11/2026) `created_at` trùng `updated_at` nên phiên độc lập không có các mốc `journal.entries[].created_at` khác nhau có thời lượng bằng 0; `metadata.total_tokens` chưa tách vào/ra và chưa đối chiếu với hóa đơn DeepSeek nên chỉ giữ làm tổng gộp (`totalOnly`, không tự chia thành phần); và chưa ghép được với phiên Claude đã giao khi việc do phiên khác (agy, Codex) giao hoặc chạy ở thư mục tạm.
 - **Codex "Chưa rõ model" ở một số lần giao**: lệnh trong bản ghi Claude không ghi `-m` và không ghép được rollout; không đoán.
 - **Hội thoại agy trạng thái "chưa rõ"**: mã trạng thái cuối của DB không phân biệt thành công và lỗi.
 - **Server chạy tay không dừng được bằng `agent-board stop`**: lệnh tìm theo tệp PID rồi theo dòng lệnh; nếu có nhiều bản chạy chồng mà không phân biệt được thì từ chối dừng.

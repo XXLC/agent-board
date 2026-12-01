@@ -4,7 +4,7 @@
 
 Bảng theo dõi cục bộ cho các phiên AI lập trình đang chạy trên máy: **Claude Code**, **Codex**, **Antigravity Claude** (Claude chạy qua agy), **Gemini** (Gemini chạy qua agy) và **DeepSeek** (Codewhale CLI). Trả lời ba câu hỏi: ai đang làm việc gì ngay lúc này, Claude đã giao việc cho ai và kết quả ra sao, và lịch sử các lần giao việc theo thời gian và theo dự án.
 
-Trang web chạy ở `http://127.0.0.1:8090`, chỉ đọc dữ liệu có sẵn trên máy, không gọi dịch vụ ngoài, không cài gói (Node 24 trở lên, dùng `node:sqlite` có sẵn).
+Trang web chạy ở `http://127.0.0.1:8090`, chỉ đọc dữ liệu có sẵn trên máy, không gọi dịch vụ ngoài, không cài gói (Node 24 trở lên, dùng `node:sqlite` có sẵn). Giao diện web bằng tiếng Việt; tài liệu mặc định bằng tiếng Anh ở `docs/` (bản tiếng Việt ở `docs/vi/`).
 
 ## Có gì trên trang
 
@@ -14,7 +14,7 @@ Trang web chạy ở `http://127.0.0.1:8090`, chỉ đọc dữ liệu có sẵn
 - **Giao chéo dự án**: khi Claude ở dự án A giao việc cho model làm việc ở dự án B, thẻ ghi "A → B", thanh và lá có mũi tên nhỏ, sơ đồ hiện đường cong nét đứt nối sang dự án đích (tự hiện khi đang chạy hoặc khi bấm vào lá), panel chi tiết nêu rõ cả hai dự án, và có bộ lọc riêng.
 - Cập nhật trực tiếp qua SSE, giao diện sáng/tối, hỗ trợ giảm chuyển động và bàn phím, dùng được trên màn hình hẹp.
 
-Chi tiết từng phần ở [docs/GIAO-DIEN.md](docs/GIAO-DIEN.md).
+Chi tiết từng phần ở [docs/vi/GIAO-DIEN.md](docs/vi/GIAO-DIEN.md).
 
 ## Chạy
 
@@ -48,14 +48,14 @@ Chỉ đọc, từ thư mục home của người dùng đang chạy:
 | Codewhale | `~/.codewhale/sessions/*.json` | mã phiên, model, thư mục làm việc, mốc giờ, lời nhắc đầu và token (`usage` / `metadata.total_tokens`) của từng phiên |
 | Tiến trình | PowerShell `Get-CimInstance Win32_Process` mỗi 3 giây | tín hiệu "đang chạy" trực tiếp |
 
-Nguyên tắc an toàn (chi tiết ở [docs/KIEN-TRUC.md](docs/KIEN-TRUC.md)): chỉ lắng nghe `127.0.0.1` và từ chối `Host` lạ; lời nhắc được che mẫu bí mật và cắt ngắn, không ghi nội dung hội thoại ra đĩa; dữ liệu từ nguồn đưa vào DOM bằng `textContent`; đường dẫn lấy từ dữ liệu không tin cậy chỉ được đọc trong danh sách cho phép; không giải mã bằng khóa, không đọc keyring, không gọi daemon của agy.
+Nguyên tắc an toàn (chi tiết ở [docs/vi/KIEN-TRUC.md](docs/vi/KIEN-TRUC.md)): chỉ lắng nghe `127.0.0.1` và từ chối `Host` lạ; lời nhắc được che mẫu bí mật và cắt ngắn, không ghi nội dung hội thoại ra đĩa; dữ liệu từ nguồn đưa vào DOM bằng `textContent`; đường dẫn lấy từ dữ liệu không tin cậy chỉ được đọc trong danh sách cho phép; không giải mã bằng khóa, không đọc keyring, không gọi daemon của agy.
 
 ## Giới hạn cần biết
 
-- Nhiều kết luận là **suy luận** từ cấu trúc dữ liệu không có lược đồ chính thức (hội thoại và số token agy, giờ kết thúc của lệnh chạy nền, ghép lệnh Claude với rollout Codex). Mức tin cậy từng suy luận ghi ở [docs/NGUON-DU-LIEU.md](docs/NGUON-DU-LIEU.md).
+- Nhiều kết luận là **suy luận** từ cấu trúc dữ liệu không có lược đồ chính thức (hội thoại và số token agy, giờ kết thúc của lệnh chạy nền, ghép lệnh Claude với rollout Codex). Mức tin cậy từng suy luận ghi ở [docs/vi/NGUON-DU-LIEU.md](docs/vi/NGUON-DU-LIEU.md).
 - Mã trạng thái cuối của hội thoại agy không phân biệt thành công với lỗi, nên hội thoại agy đứng riêng giữ trạng thái "chưa rõ"; lần giao từ Claude Code ghép được với hội thoại agy giữ trạng thái mà Claude Code ghi nhận.
 - Làn gắn với hãng, không gắn với một model: mọi model `gemini-*` đều thuộc làn Gemini (danh sách chỉ là ví dụ: Flash là mặc định theo chính sách chọn model, Argon, Carbon, Neon, Hydrogen, Pro, Orchestrator) và làn Antigravity Claude chạy mọi model Claude (Sonnet là mặc định, Opus, Haiku); mỗi lần chạy luôn ghi đúng model của nó, và chỉ model của hãng khác làn mới bị ghi "model khác tên làn".
-- Làn DeepSeek: lần giao nhận diện từ lệnh `codewhale exec` (cả `codewhale.cmd`, alias `codew`) trong bản ghi Claude Code; lần làm đọc từ phiên Codewhale ở `~/.codewhale/sessions`. Tệp phiên chỉ có thời điểm tạo (bằng thời điểm cập nhật) nên thời lượng của lần đọc từ tệp phiên là 0, trạng thái cuối là `unknown`, và token lấy từ `metadata.total_tokens` làm số liệu "chỉ tổng" (hiện "Tổng: N token (số liệu gộp của phiên, chưa tách vào/ra)"; nhiều khả năng là cộng dồn qua các lượt gọi nhưng chưa đối chiếu với hóa đơn DeepSeek). Lần giao qua wrapper `node deepseek-exec.mjs` (dự án từ `--cwd`) cũng được nhận diện; với tác vụ nền, phiên được ghép vào lần giao khi nằm trong khoảng chạy dù thông báo hoàn tất đến muộn. Lần chạy `exec` không công cụ (câu trả lời thuần) không được Codewhale lưu phiên, nên chỉ thấy qua lệnh Claude.
+- Làn DeepSeek: lần giao nhận diện từ lệnh `codewhale exec` (cả `codewhale.cmd`, alias `codew`) trong bản ghi Claude Code; lần làm đọc từ phiên Codewhale ở `~/.codewhale/sessions`. Trên tệp phiên, mã lấy khoảng giờ từ các mốc `metadata.created_at`, `metadata.updated_at`, `journal.entries[].created_at` và lùi giờ bắt đầu theo `metadata.cumulative_turn_secs` khi dương; tuy nhiên trên dữ liệu thật đã đo (12/11/2026), `created_at` trùng `updated_at` và chưa quan sát thấy `cumulative_turn_secs > 0` (ý nghĩa trường này chưa xác minh), nên phiên độc lập không có thêm mốc `journal.entries` khác nhau sẽ có thời lượng bằng 0 (khi ghép với lệnh Claude thì khoảng giờ gộp cả hai nguồn). Phiên độc lập giữ trạng thái cuối `unknown`; token đọc từ khối `usage` chi tiết nếu có (chưa quan sát thật), còn thực tế lấy từ `metadata.total_tokens` làm số liệu "chỉ tổng" (hiện "Tổng: N token (số liệu gộp của phiên, chưa tách vào/ra)"; nhiều khả năng cộng dồn qua các lượt gọi nhưng chưa đối chiếu với hóa đơn DeepSeek). Lần giao qua wrapper `node deepseek-exec.mjs` (dự án từ `--cwd`) cũng được nhận diện; với tác vụ nền, phiên được ghép vào lần giao khi nằm trong khoảng chạy dù thông báo hoàn tất đến muộn. Lần chạy `exec` không công cụ (câu trả lời thuần) không được Codewhale lưu phiên, nên chỉ thấy qua lệnh Claude.
 - Chỉ Windows; một số mốc thời gian hiển thị theo giờ Việt Nam (UTC+7).
 
 ## Phát triển
@@ -65,15 +65,17 @@ npm test                                  # hoặc: node --test
 node scripts/fingerprint.mjs <ra.json> <mốc_cắt_epoch_ms>   # cổng kiểm hồi quy
 ```
 
-Bộ kiểm thử dùng dữ liệu tổng hợp, không đụng bản ghi thật. Trước khi sửa phần quét hoặc ghép dữ liệu, chụp "dấu vân tay" kết quả rồi so lại sau khi sửa; xem [docs/KIEM-THU.md](docs/KIEM-THU.md). Quy tắc cho người và agent làm việc trong repo này ở [AGENTS.md](AGENTS.md). Sự cố thường gặp ở [docs/XU-LY-SU-CO.md](docs/XU-LY-SU-CO.md).
+Bộ kiểm thử dùng dữ liệu tổng hợp, không đụng bản ghi thật. Trước khi sửa phần quét hoặc ghép dữ liệu, chụp "dấu vân tay" kết quả rồi so lại sau khi sửa; xem [docs/vi/KIEM-THU.md](docs/vi/KIEM-THU.md). Quy tắc cho người và agent làm việc trong repo này ở [AGENTS.md](AGENTS.md). Sự cố thường gặp ở [docs/vi/XU-LY-SU-CO.md](docs/vi/XU-LY-SU-CO.md).
 
 ## Tài liệu
 
-- [docs/KIEN-TRUC.md](docs/KIEN-TRUC.md): luồng dữ liệu, tiến trình và luồng phụ, API, bảo mật, hiệu năng.
-- [docs/NGUON-DU-LIEU.md](docs/NGUON-DU-LIEU.md): từng nguồn, quy tắc ghép, dự án, lời nhắc, model, độ tin cậy.
-- [docs/GIAO-DIEN.md](docs/GIAO-DIEN.md): thẻ, dòng thời gian, sơ đồ, trạng thái giao/làm, trợ năng.
-- [docs/KIEM-THU.md](docs/KIEM-THU.md): bộ test, cổng hồi quy bằng hash, đo hiệu năng, kiểm giao diện bằng trình duyệt.
-- [docs/XU-LY-SU-CO.md](docs/XU-LY-SU-CO.md): các bẫy đã gặp và cách xử lý.
+Bản tiếng Việt ở `docs/vi/` (bản tiếng Anh mặc định ở `docs/`):
+
+- [docs/vi/KIEN-TRUC.md](docs/vi/KIEN-TRUC.md): luồng dữ liệu, tiến trình và luồng phụ, API, bảo mật, hiệu năng.
+- [docs/vi/NGUON-DU-LIEU.md](docs/vi/NGUON-DU-LIEU.md): từng nguồn, quy tắc ghép, dự án, lời nhắc, model, độ tin cậy.
+- [docs/vi/GIAO-DIEN.md](docs/vi/GIAO-DIEN.md): thẻ, dòng thời gian, sơ đồ, trạng thái giao/làm, trợ năng.
+- [docs/vi/KIEM-THU.md](docs/vi/KIEM-THU.md): bộ test, cổng hồi quy bằng hash, đo hiệu năng, kiểm giao diện bằng trình duyệt.
+- [docs/vi/XU-LY-SU-CO.md](docs/vi/XU-LY-SU-CO.md): các bẫy đã gặp và cách xử lý.
 
 ## Giấy phép
 

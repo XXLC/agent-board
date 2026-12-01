@@ -1,16 +1,19 @@
 # Nguồn dữ liệu và quy tắc suy luận
 
+[English](../DATA-SOURCES.md) | Tiếng Việt
+
 Tài liệu này ghi từng nguồn, cách ghép các nguồn thành "lần giao việc" (run), và **mức tin cậy** của từng suy luận. Hầu hết cấu trúc dữ liệu ở đây không có lược đồ chính thức; chúng được suy ra từ khảo sát dữ liệu thật nên có thể đổi khi công cụ cập nhật. Số liệu minh họa đo ngày 07/11/2026.
 
 ## Khái niệm
 
-Một **run** là một thanh trên dòng thời gian. Có ba loại nguồn:
+Một **run** là một thanh trên dòng thời gian. Có bốn loại nguồn:
 
-- `claude-tool`: lệnh `codex exec` hoặc `agy --model ...` trong thông điệp assistant của Claude Code (lời giao việc), ghép với kết quả công cụ.
+- `claude-tool`: lệnh `codex exec`, `agy --model ...`, `codewhale exec` (kể cả `codewhale.cmd`, alias `codew`) hoặc wrapper `node deepseek-exec.mjs` trong thông điệp assistant của Claude Code (lời giao việc), ghép với kết quả công cụ.
 - `codex-rollout`: một tệp rollout Codex. `originator = codex_exec` là được giao việc; còn lại là phiên tương tác (hiển thị mờ, không tính vào số lần giao).
 - `agy-db`: một hội thoại Antigravity.
+- `codewhale-session`: một tệp phiên Codewhale (`~/.codewhale/sessions/*.json`).
 
-Ngoài ra làn Claude gồm các **đoạn hoạt động** (không phải lần giao).
+Ngoài ra làn Claude gồm các **đoạn hoạt động** (`claude-session`, không phải lần giao), và tiến trình đang chạy chưa ghép được bản ghi có nguồn `process`.
 
 ## Claude Code (`~/.claude/projects/*/*.jsonl`)
 
@@ -35,9 +38,9 @@ Lời nhắc thường đi qua stdin (đối số `-`), nên không nằm trong 
 
 ## DeepSeek / Codewhale (`~/.codewhale/sessions/*.json`)
 
-- Giao: lệnh `codewhale exec ...` (cũng `codewhale.cmd`, đường dẫn đầy đủ, alias `codew`) trong bản ghi Claude Code, và wrapper `node deepseek-exec.mjs --cwd <thư mục> [--model M] --prompt|--prompt-file ...` (dự án từ `--cwd`; chỉ nhận khi `node` đứng ở đầu lệnh); bỏ qua `--help`, `--version`, lệnh con khác và chuỗi trích dẫn. Model lấy từ `--model`/`-m` hoặc `--set model=...`; không có thì `chưa rõ`, không đoán. Thư mục làm việc đến từ cờ toàn cục `-C`/`--workspace` đặt trước `exec` (đã thử thật) hoặc từ lệnh `cd` trước đó.
-- Làm: mỗi tệp phiên là một run (`metadata.id`, `model`, `workspace`, `created_at`, `title`, `mode`). Chỉ các lần `--auto` (có công cụ) hoặc tiếp tục phiên được lưu; `exec` thuần câu trả lời không lưu phiên.
-- Hạn chế đã đo ngày 12/11/2026: `created_at` bằng `updated_at` nên thời lượng là 0 (nếu `metadata.cumulative_turn_secs` > 0 thì mã dùng nó làm thời lượng và lùi mốc bắt đầu; chưa quan sát giá trị khác 0 nên ý nghĩa chưa được xác minh); chưa có trạng thái cuối (`unknown`); `metadata.total_tokens` được giữ làm số liệu chỉ-tổng (`totalOnly`, thành phần vào/ra để 0 và giao diện chỉ hiện "Tổng"): phiên 2 tin nhắn ≈ 6 nghìn, phiên 41 tin nhắn ≈ 1,2 triệu nên nhiều khả năng cộng dồn qua các lượt gọi, nhưng chưa đối chiếu với hóa đơn nên coi là gần đúng. Token trong trường `usage` của đầu ra lệnh (nếu có) được đọc theo trường kiểu DeepSeek API (`prompt_cache_hit_tokens`, `prompt_cache_miss_tokens`, `output_tokens`, `reasoning_tokens`): chưa quan sát thật.
+- Giao: lệnh `codewhale exec ...` (cũng `codewhale.cmd`, `codewhale.bat`, `codewhale-windows-*.exe`, đường dẫn đầy đủ, alias `codew`) trong bản ghi Claude Code, và wrapper `node deepseek-exec.mjs --cwd <thư mục> [--model M] --prompt|--prompt-file ...` (dự án từ `--cwd`; chỉ nhận khi `node` đứng ở đầu lệnh; khi quét tiến trình sống `lib/processes.mjs` bỏ qua wrapper và nhận tiến trình con `codewhale` như `codewhale.js`, script `codewhale` không đuôi, `codewhale.exe`, `codewhale-windows-*.exe` để một lần giao không bao giờ thành hai thanh đang chạy); bỏ qua `--help`, `--version`, lệnh con khác và chuỗi trích dẫn. Model lấy từ `--model`/`-m` hoặc `--set model=...`; không có thì `chưa rõ`, không đoán. Thư mục làm việc đến từ cờ toàn cục `-C`/`--workspace` đặt trước `exec` (đã thử thật) hoặc từ lệnh `cd` trước đó.
+- Làm: mỗi tệp phiên là một run (`metadata.id`, `model`, `workspace`, `created_at`, `updated_at`, `cumulative_turn_secs`, `title`, `total_tokens`, kèm `journal.entries[].created_at`, `messages` và `usage` nếu có). Chỉ các lần `--auto` (có công cụ) hoặc tiếp tục phiên được lưu; `exec` thuần câu trả lời không lưu phiên.
+- Hạn chế đã đo ngày 12/11/2026: mã lấy khoảng giờ từ mốc nhỏ nhất và lớn nhất trong `metadata.created_at`, `metadata.updated_at` và `journal.entries[].created_at` (nếu `metadata.cumulative_turn_secs` > 0 thì lùi thêm mốc bắt đầu theo `ended - cumulative_turn_secs`; chưa quan sát giá trị khác 0 nên ý nghĩa chưa được xác minh), nhưng trên dữ liệu thật đã đo `created_at` bằng `updated_at` nên phiên độc lập không có các mốc `journal.entries[].created_at` khác nhau sẽ có thời lượng là 0 (khi ghép với lệnh Claude thì khoảng giờ gộp cả hai nguồn); chưa có trạng thái cuối (`unknown`); `metadata.total_tokens` được giữ làm số liệu chỉ-tổng (`totalOnly`, thành phần vào/ra để 0 và giao diện chỉ hiện "Tổng"): phiên 2 tin nhắn ≈ 6 nghìn, phiên 41 tin nhắn ≈ 1,2 triệu nên nhiều khả năng cộng dồn qua các lượt gọi, nhưng chưa đối chiếu với hóa đơn nên coi là gần đúng. Token trong trường `usage` của đầu ra lệnh (nếu có) được đọc theo trường kiểu DeepSeek API (`prompt_cache_hit_tokens`, `prompt_cache_miss_tokens`, `output_tokens`, `reasoning_tokens`): chưa quan sát thật.
 - Ghép phiên với lần giao: cùng dự án (từ `-C`/`--cwd`/`cd` hoặc thư mục làm việc của phiên) và cùng model, cửa sổ 120 giây quanh thời điểm lưu; riêng lần giao chạy nền (giờ kết thúc chỉ là lúc nhận thông báo, có thể muộn) chấp nhận phiên nằm trong khoảng chạy, xếp sau mọi ứng viên khớp trong cửa sổ. Phiên không ghép được (ví dụ do Argon hay Codex chạy, thư mục tạm) giữ nguyên "Không rõ dự án" hoặc dự án ngoài Claude theo thư mục làm việc.
 - Tệp phiên chứa chuỗi giống khóa (diff, tệp đã đọc, khóa giả trong test) KHÔNG bị bỏ: bảng chỉ lấy siêu dữ liệu và lời nhắc đã qua `redact()`.
 - Trạng thái hết số dư: `HTTP 402`/`status code: 402`/`insufficient balance` và `429` được tính là `quota`; số 402 trần trong đầu ra không tính (đã gây phân loại nhầm ba lần chạy Codex khi thử).
@@ -62,11 +65,12 @@ Chỉ chọn các cột `trajectory_meta.trajectory_id`, `gen_metadata.data`, `s
 
 "Dự án" là **thư mục project của Claude Code** (`~/.claude/projects/<slug>`), không phải `cwd` của từng lệnh. Tên slug là cwd lúc khởi chạy với mọi ký tự không phải chữ hoặc số đổi thành `-`. Vì thế gốc project suy ra bằng cách chọn cwd đã quan sát có slug khớp đúng tên thư mục; không có thì dùng cwd là tiền tố của mọi cwd còn lại. (Cách "tiền tố chung" một mình thất bại ở các project lớn vì cwd trong bản ghi lang thang.)
 
-- Lệnh giao và đoạn hoạt động Claude thuộc slug chứa tệp phiên. Lệnh đã ghép rollout hoặc agy giữ project của Claude.
+- Lệnh giao và đoạn hoạt động Claude thuộc slug chứa tệp phiên. Lệnh đã ghép rollout, hội thoại agy hoặc phiên Codewhale giữ project của Claude.
 - Rollout Codex độc lập: nếu cwd là scratchpad `...\Temp\claude\<hash>\<mã phiên>\scratchpad` thì lấy project của phiên Claude có mã đó; ngược lại khớp tiền tố dài nhất với gốc project đã biết.
 - Hội thoại agy độc lập: dùng thư mục làm việc trong metadata, khớp tương tự.
+- Phiên Codewhale độc lập: dùng `metadata.workspace` trong tệp phiên; nếu nằm ở scratchpad của phiên Claude thì lấy project của phiên đó, ngược lại khớp tiền tố dài nhất với gốc project đã biết.
 - Thư mục thật không thuộc project Claude nào thành dự án riêng, nhãn kèm "(ngoài Claude)" (`outsideClaude`).
-- Còn lại là "Không rõ dự án", luôn kèm `unknownReason` (ví dụ "agy: hội thoại không có thư mục làm việc đọc được", "Codex: chạy ở thư mục tạm không rõ phiên Claude", "cwd không khớp thư mục nào").
+- Còn lại là "Không rõ dự án", luôn kèm `unknownReason` (ví dụ "agy: hội thoại không có thư mục làm việc đọc được", "DeepSeek: phiên không có thư mục làm việc", "DeepSeek: chạy ở thư mục tạm không rõ phiên Claude", "Codex: chạy ở thư mục tạm không rõ phiên Claude", "cwd không khớp thư mục nào").
 - Nhãn lấy tên thư mục cuối; trùng thì thêm tên thư mục cha, vẫn trùng thì thêm slug.
 
 Mỗi run và mỗi làn có `projectKey`, `projectLabel`, `projectPath`. Khi agy ghép với lệnh Claude, thư mục làm việc của agy khớp dự án của lệnh ở 161 trên 214 cặp, 17 là thư mục tạm mang slug đúng dự án, 34 làm việc ở thư mục của dự án khác, 2 không đối chiếu được.
@@ -75,17 +79,17 @@ Mỗi run và mỗi làn có `projectKey`, `projectLabel`, `projectPath`. Khi ag
 
 ## Giao chéo dự án
 
-Giao chéo dự án là khi phiên Claude ở dự án A giao agy hoặc Codex làm việc ở thư mục của dự án B. Giao diện thể hiện rõ điều này (xem [GIAO-DIEN.md](GIAO-DIEN.md)).
+Giao chéo dự án là khi phiên Claude ở dự án A giao agy, Codex hoặc Codewhale (DeepSeek) làm việc ở thư mục của dự án B. Giao diện thể hiện rõ điều này (xem [GIAO-DIEN.md](GIAO-DIEN.md)).
 
-- **Thư mục thực thi** của một run: `workspace` của hội thoại agy; `cwd` của rollout Codex; với lệnh `claude-tool` chưa ghép thì thư mục đích do bộ phân tích lệnh trích ra (ví dụ `-C <thư mục>`), chỉ khi nó khác cwd của phiên Claude.
+- **Thư mục thực thi** của một run: `workspace` của hội thoại agy; `workspace` (dự phòng `project`) của phiên Codewhale; `cwd` của rollout Codex; với lệnh `claude-tool` chưa ghép thì thư mục đích do bộ phân tích lệnh trích ra (ví dụ `-C`, `--cd`, `--workspace`, `-w`, `--cwd` hoặc lệnh `cd` trước đó với DeepSeek), chỉ khi nó khác cwd của phiên Claude.
 - Thư mục thực thi được giải thành dự án bằng đúng hàm xác định dự án ở trên (không có logic suy dự án song song).
-- `crossProject` là true khi **cả hai** dự án (của lần giao và của thư mục thực thi) đều đã biết và khác nhau. Không tính là chéo: thư mục tạm hoặc scratchpad của phiên, `~/.claude`, dự án không rõ, phiên tương tác Codex và đoạn hoạt động Claude. Run mà dự án được suy ra từ chính thư mục thực thi (agy hoặc Codex độc lập) thì hai khóa trùng nên không chéo.
+- `crossProject` là true khi **cả hai** dự án (của lần giao và của thư mục thực thi) đều đã biết và khác nhau. Không tính là chéo: thư mục tạm hoặc scratchpad của phiên, `~/.claude`, dự án không rõ, phiên tương tác Codex và đoạn hoạt động Claude. Run mà dự án được suy ra từ chính thư mục thực thi (agy, Codex hoặc Codewhale độc lập) thì hai khóa trùng nên không chéo.
 - Chỉ khi `crossProject` là true run mới có `workProjectKey`, `workProjectLabel`, `workProjectPath`, `workProjectOutsideClaude`. Các trường này được tính ở lớp xuất (`runs()`, `state()`), không nằm trong dữ liệu quét nên không đổi hash kiểm hồi quy. `scan.statistics.crossProjects` có `{count, total}` với `total` là số lần giao đủ thông tin để xét.
 - Số liệu mẫu ngày 08/11/2026: 112 trên 663 lần giao đủ thông tin là chéo (Codex 77, làn Gemini 29, làn Antigravity Claude 6 (tên cũ lúc đó: Gemini Argon, Antigravity Opus); theo nguồn: rollout Codex 67, hội thoại agy 35, lệnh có `-C` 10). Trong đó 34 hội thoại agy đã ghép với lệnh Claude khớp đúng 34 trường hợp được người dùng xác nhận là giao chéo.
 
 ## Bộ đếm thời gian và token
 
-Mỗi run trong `/api/runs` có `tokens` (`{ input, cacheRead, cacheWrite, output, reasoning, total }` với `total = input + cacheRead + cacheWrite + output`; `reasoning` nằm trong `output` nên không cộng lần hai) và `tokenSource` (`'claude' | 'codex' | 'agy' | null`). Khi nguồn chưa có số liệu hợp lệ thì `tokens: null`, `tokenSource: null` (khác với đối tượng có `total: 0`).
+Mỗi run trong `/api/runs` có `tokens` (`{ input, cacheRead, cacheWrite, output, reasoning, total }` với `total = input + cacheRead + cacheWrite + output`, trừ trường hợp `totalOnly: true` của phiên Codewhale chỉ có tổng gộp thì các thành phần để `0` và `total` giữ tổng đó; `reasoning` nằm trong `output` nên không cộng lần hai) và `tokenSource` (`'claude' | 'codex' | 'agy' | 'codewhale' | null`). Khi nguồn chưa có số liệu hợp lệ thì `tokens: null`, `tokenSource: null` (khác với đối tượng có `total: 0`).
 
 - **Claude Code (`tokenSource: 'claude'`)**: lấy `message.usage` từ bản ghi `assistant` (`input_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`, `output_tokens`; `reasoning = 0`). Khử trùng theo `message.id` (khóa `m:<message.id>`, dự phòng `u:<uuid>` khi thiếu `message.id`), lấy giá trị lớn nhất (`max`) từng trường giữa các bản ghi cùng khóa, kể cả khi đọc nối thêm hoặc hợp hai đoạn hoạt động (`mergeActivityUsage`). Token chỉ tính trên đoạn hoạt động (`claude-session`), không gán vào lệnh giao việc `claude-tool`.
 - **Codex (`tokenSource: 'codex'`)**: đọc `event_msg` loại `token_count` (`payload.info.total_token_usage`) hoặc `token_usage_record` (`payload.thread_token_usage`), lấy bản ghi hợp lệ **cuối cùng** trong rollout (không cộng dồn các sự kiện, không suy từ `turn_token_usage` hay `total_tokens` rời). Chuẩn hóa: `cacheRead = cached_input_tokens`, `input = max(0, input_tokens - cached_input_tokens)`, `cacheWrite = 0`, `output = output_tokens`, `reasoning = reasoning_output_tokens`, `total = input + cacheRead + output`. Khi ghép với lệnh Claude, run ghép nhận `tokens` và `tokenSource: 'codex'` từ rollout.
@@ -95,10 +99,11 @@ Mỗi run trong `/api/runs` có `tokens` (`{ input, cacheRead, cacheWrite, outpu
   - Trong message `usage`, các trường 1..5 phải có kiểu varint (`wire = 0`): trường 1 là mã `model` bắt buộc thuộc `[1000, 5000)`; trường 2 là `input` (chưa cache, bắt buộc); trường 3 là `output` (gồm cả thinking, bắt buộc); trường 4 (`cacheWrite` trong cấu trúc protobuf) được kiểm tra kiểu và trần nhưng không lưu vào kết quả (`cacheWrite = 0`); trường 5 là `cacheRead` (tùy chọn, mặc định `0`). Mọi trường 2..5 và cả tổng `input + output` đều có trần `2.000.000` (`TOKEN_LIMIT`, giúp loại bỏ khối giả kiểu nano giây).
   - Cộng dồn qua các hàng `gen_metadata` hợp lệ trong hội thoại (`addAgyUsage`, giữ `cacheWrite = 0`, `reasoning = 0`, `total = input + cacheRead + output`); khi ghép với lệnh Claude (`mergeAgy`), run ghép nhận `tokens` và `tokenSource: 'agy'` từ DB.
   - **Kiểm độc lập và độ tin cậy**: đối chiếu bằng bộ giải mã Python riêng trên dữ liệu thật cho **381/381** hội thoại khớp API, **99,2%** hàng `gen_metadata` giải mã được, **98,82%** cặp thế hệ kề nhau có ngữ cảnh (`input + cacheRead`) không giảm. Tuy nhiên vẫn **chưa có sự thật gốc** chính thức từ agy.
+- **DeepSeek / Codewhale (`tokenSource: 'codewhale'`)**: ưu tiên chuẩn hóa khối `usage` (`codewhaleTokens` ở `lib/tokens.mjs`: `prompt_cache_hit_tokens`/`cached_input_tokens` → `cacheRead`, `prompt_cache_write_tokens`/`cache_creation_input_tokens` → `cacheWrite`, `prompt_cache_miss_tokens` hoặc `max(0, input_tokens - cacheRead)` → `input`, `output_tokens` → `output`, `reasoning_tokens`/`reasoning_output_tokens` → `reasoning`) từ tệp phiên (`data.usage`/`metadata.usage`/`metadata`) hoặc từ đầu ra lệnh `claude-tool` (`extractCodewhaleOutput`, chưa quan sát thật); nếu tệp phiên không có `usage` chi tiết mà có `metadata.total_tokens > 0` thì giữ `{ input: 0, cacheRead: 0, cacheWrite: 0, output: 0, reasoning: 0, total: metadata.total_tokens, totalOnly: true }` (chưa đối chiếu với hóa đơn DeepSeek). Khi ghép phiên với lệnh Claude (`mergeCodewhale`), ưu tiên `tokens` của tệp phiên rồi mới tới đầu ra lệnh.
 
 Trên từng làn của `/api/state` (`laneTokenMetrics` trong `lib/tokens.mjs`):
 
-- `tokens24h`: `{ input, cacheRead, cacheWrite, output, reasoning, total, runsWithTokens, runsTotal }` tính cho các run của làn bắt đầu trong 24 giờ qua (`now - 86_400_000 <= start <= now`), với `runsWithTokens` là số run có `tokens !== null`.
+- `tokens24h`: `{ input, cacheRead, cacheWrite, output, reasoning, total, runsWithTokens, runsTotal }` tính cho các run của làn bắt đầu trong 24 giờ qua (`now - 86_400_000 <= start <= now`), với `runsWithTokens` là số run có `tokens !== null` (kèm `totalOnly: true` nếu mọi run có số liệu đều chỉ có tổng, hoặc `unsplit` nếu trộn cả hai loại).
 - `busyMs24h`: tổng thời gian bận (ms) trong cửa sổ 24 giờ qua sau khi hợp các khoảng chồng nhau hoặc liền kề và cắt tại `[now - 86_400_000, now]`.
 - `tokensRunning`: tổng `tokens.total` của mọi run đang chạy (`running: true`) trên làn đó, không phụ thuộc giờ bắt đầu.
 

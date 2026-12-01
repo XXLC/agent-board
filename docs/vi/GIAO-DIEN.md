@@ -1,5 +1,7 @@
 # Giao diện
 
+[English](../USER-INTERFACE.md) | Tiếng Việt
+
 Giao diện là HTML, CSS và JS thuần trong `public/`, không framework, không CDN, không font ngoài. Thời gian hiển thị cố định theo Việt Nam (UTC+7). Theo chế độ sáng/tối của hệ thống, mặc định tối.
 
 ## Tên làn và model
@@ -15,12 +17,12 @@ Mỗi làn một thẻ: trạng thái (Đang chạy, Rảnh, Lỗi gần nhất)
 Các phép tính và định dạng bộ đếm nằm chung ở `public/counters.js` (cách lấy dữ liệu gốc và các trường API ở [NGUON-DU-LIEU.md](NGUON-DU-LIEU.md)):
 
 - **Vị trí hiển thị**:
-  - **Thẻ trạng thái** (`.card-counter`): `Token 24 giờ: <tổng>` (hoặc `Token: chưa đọc được`) `· chạy <thời lượng>`; `title` liệt kê 6 thành phần (`Vào`, `Cache đọc`, `Cache ghi`, `Ra`, `Suy luận (nằm trong ra)`, `Tổng`) kèm độ phủ `X/Y lần có số liệu`.
+  - **Thẻ trạng thái** (`.card-counter`): `Token 24 giờ: <tổng>` (hoặc `Token: chưa đọc được`) `· chạy <thời lượng>`; `title` (cùng tooltip chip và dòng `Token` ở panel chi tiết, qua `tokenBreakdown` trong `public/counters.js`) liệt kê 6 thành phần (`Vào`, `Cache đọc`, `Cache ghi`, `Ra`, `Suy luận (nằm trong ra)`, `Tổng`), hiện nhánh chỉ-tổng khi `tokens.totalOnly` là true (`Tổng: <N> token (số liệu gộp của phiên, chưa tách vào/ra)` cho một phiên, hoặc `Tổng: <N> token (số liệu gộp, chưa tách vào/ra)` khi cộng gộp nhiều lần chạy), hoặc thêm `Chưa tách vào/ra: <M> token` trước `Tổng` khi trộn cả hai loại (`tokens.unsplit`), kèm độ phủ `X/Y lần có số liệu` ở thẻ và chip.
   - **Dải chip 24 giờ** (`#counters`): mỗi làn một `.counter-chip` ghi `24 giờ: chạy <thời lượng> · <token>`, thêm `· đang chạy: <tokensRunning> token` khi làn đang chạy và có số liệu.
   - **Dải chip theo khoảng và bộ lọc** (`#range-counters`): cộng token của toàn bộ các lần chạy đang hiển thị và tính thời gian chạy (`busyMs`) bằng hợp các khoảng chồng nhau cắt theo biên khung nhìn `[from, to]`.
   - **Dải chip chỉ sơ đồ** (`#map-counters`): mỗi chip gộp cả dòng 24 giờ và dòng theo khoảng đang chọn (`.counter-range`).
-  - **Bóng gốc, làn và dự án trên sơ đồ** (`.map-counter`, `nodeCounters`): hàng thời gian rút gọn (`X giờ`, `X phút`, `X giây`) và token (`· <token>` khi có số liệu; bóng dự án thiếu token chỉ hiện thời gian, và ẩn dòng này nếu `busyMs = 0`). Lá và nút gộp không có dòng bộ đếm trên bóng (lá ghi token trong `title`/`aria-label`).
-- **Lý do hiện "chưa đọc được token"**: việc hiện `"chưa đọc được token"` (thay vì `"0 token"`) dựa vào dữ liệu thực (`runsWithTokens === 0` ở thẻ/chip/bóng, hoặc `run.tokens === null` ở từng lần chạy). Câu giải thích đi kèm ở tooltip và panel chi tiết do `unreadTokenReason(lane)` trả về theo làn: với `Opus`/`Argon` là `"chưa có lần gọi model nào hoàn tất để tính token"`, với `Claude`/`Codex` là `"Nguồn chưa cung cấp số liệu token"`.
+  - **Bóng gốc, làn và dự án trên sơ đồ** (`.map-counter`, `nodeCounters`): hàng thời gian rút gọn (`X giờ`, `X phút`, `X giây`) và token (`· <token>` khi có số liệu; bóng dự án thiếu token chỉ hiện thời gian, và ẩn dòng này nếu `busyMs = 0`; khi chỉ-tổng hoặc trộn hai loại, `counterDescription` ở `title`/`aria-label` ghi thêm câu giải thích của `tokenBreakdown`). Lá và nút gộp không có dòng bộ đếm trên bóng (lá ghi token trong `title`/`aria-label`).
+- **Lý do hiện "chưa đọc được token"**: việc hiện `"chưa đọc được token"` (thay vì `"0 token"`) dựa vào dữ liệu thực (`runsWithTokens === 0` ở thẻ/chip/bóng, hoặc `run.tokens === null` ở từng lần chạy). Câu giải thích đi kèm ở tooltip và panel chi tiết do `unreadTokenReason(lane)` trả về theo làn: với `Opus`/`Argon` là `"chưa có lần gọi model nào hoàn tất để tính token"`, với `DeepSeek` là `"chưa có tệp phiên Codewhale nào để lấy token (lần chạy exec không có --auto không được lưu phiên)"`, với `Claude`/`Codex` là `"Nguồn chưa cung cấp số liệu token"`.
 - **Nhịp sống**: `tickCounters` ở `public/app.js` cập nhật mỗi giây nhưng chỉ đổi `textContent`, cập nhật `aria-label` mỗi 30 giây, và dùng `IntersectionObserver` kết hợp `document.hidden` để tự dừng `setInterval` khi tab ẩn hoặc khi cuộn khuất mọi vùng đếm.
 
 ## Dòng thời gian
@@ -33,7 +35,7 @@ Các phép tính và định dạng bộ đếm nằm chung ở `public/counters
 
 ## Sơ đồ (mindmap)
 
-SVG thuần, mọi kích thước tính trong JS (`public/mindmap.js`, `public/mindmap-layout.js`). Gốc "Claude Code" ở giữa, ba làn, rồi dự án, rồi lá là từng lần giao. Phiên tương tác Codex và đoạn hoạt động Claude không tính thành lá.
+SVG thuần, mọi kích thước tính trong JS (`public/mindmap.js`, `public/mindmap-layout.js`). Gốc "Claude Code" ở giữa, bốn nhánh làn (`Codex`, `Antigravity Claude`, `Gemini`, `DeepSeek`), rồi dự án, rồi lá là từng lần giao. Phiên tương tác Codex và đoạn hoạt động Claude không tính thành lá.
 
 - Mỗi làn hiện tối đa 8 dự án, mỗi dự án tối đa 10 lần giao (mới nhất trước); "+N dự án" và "+N lần giao" mở thêm; bấm làn hoặc dự án để thu gọn/mở lại và mở chi tiết lần giao mới nhất của nút đó.
 - **Thứ bậc bóng và độ đọc**:

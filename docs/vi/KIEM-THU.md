@@ -1,5 +1,7 @@
 # Kiểm thử, hiệu năng và kiểm giao diện
 
+[English](../TESTING.md) | Tiếng Việt
+
 ## Bộ test
 
 ```powershell
@@ -7,11 +9,11 @@ npm test                      # tương đương: node --test
 node --disable-warning=ExperimentalWarning --test    # ẩn cảnh báo node:sqlite thử nghiệm
 ```
 
-Test dùng dữ liệu tổng hợp (JSONL và SQLite tạo tạm trong `.cache`), không đụng bản ghi thật và không chứa bí mật hay tên thật. Hiện bộ kiểm thử có **269 kiểm thử đạt, 0 lỗi** khi chạy `node --test`. Mỗi lỗi đã sửa có test hồi quy; khi sửa một lỗi, nên kiểm tra bằng đột biến rằng test mới thật sự thất bại với mã cũ (đặt lại logic cũ, chạy test, rồi khôi phục).
+Test dùng dữ liệu tổng hợp (JSONL và SQLite tạo tạm trong `.cache`), không đụng bản ghi thật và không chứa bí mật hay tên thật. Hiện bộ kiểm thử có **273 kiểm thử đạt, 0 lỗi** khi chạy `node --test`. Mỗi lỗi đã sửa có test hồi quy; khi sửa một lỗi, nên kiểm tra bằng đột biến rằng test mới thật sự thất bại với mã cũ (đặt lại logic cũ, chạy test, rồi khôi phục).
 
 Các tệp kiểm thử trong `test/`:
 
-- Quét, phân tích, ghép và hiệu năng: `board.test.mjs` (quét, API, Host), `agy.test.mjs` (SQLite, mốc giờ, ghép, cache), `agy-tokens.test.mjs` (giải mã protobuf `gen_metadata`, kiểm trần 2.000.000, cộng dồn và ghép token agy), `tokens.test.mjs` (khử trùng `message.id` của Claude, tích lũy cuối của Codex, `tokens24h`, `busyMs24h`, `tokensRunning`), `codex-prompts.test.mjs` (lời nhắc), `projects.test.mjs` (gom dự án, giao chéo), `performance.test.mjs` (nhường vòng lặp).
+- Quét, phân tích, ghép và hiệu năng: `board.test.mjs` (quét, API, Host), `agy.test.mjs` (SQLite, mốc giờ, ghép, cache), `agy-tokens.test.mjs` (giải mã protobuf `gen_metadata`, kiểm trần 2.000.000, cộng dồn và ghép token agy), `tokens.test.mjs` (khử trùng `message.id` của Claude, tích lũy cuối của Codex, `tokens24h`, `busyMs24h`, `tokensRunning`, `totalOnly`/`unsplit`), `codewhale.test.mjs` (lệnh `codewhale exec`, wrapper `deepseek-exec.mjs` và cây tiến trình con, phiên Codewhale, token chỉ-tổng, ghép tác vụ nền), `codex-prompts.test.mjs` (lời nhắc), `projects.test.mjs` (gom dự án, giao chéo), `performance.test.mjs` (nhường vòng lặp).
 - Giao diện, sơ đồ và bộ đếm: `model-labels.test.mjs`, `activity.test.mjs`, `counters.test.mjs` (định dạng thời lượng, đơn vị triệu/tỷ token, độ phủ, hợp khoảng thời gian), `wake-lock.test.mjs` (vòng đời Screen Wake Lock, ẩn/hiện tab, thử lại tối đa 3 lần), `mindmap.test.mjs` và `mindmap-ui.test.mjs` (hình học, SSE, chuyển pha), `node-text.test.mjs` (dòng chữ trong bóng, dự trữ ô đồng hồ, bỏ chữ pha, bộ đếm bóng dự án), `mindmap-sizing.test.mjs` (thứ bậc bán kính gốc > làn > dự án > lá, trần bán kính dự án, bù cỡ chữ theo thu phóng, ẩn dòng phụ dưới 8 px, kiểm đột biến), `fullscreen.test.mjs` (chế độ chỉ sơ đồ `map-only`, phím F11/Esc hai bậc, phát hiện toàn màn hình trình duyệt, đường nối giao chéo), `ui.test.mjs` (DOM mô phỏng cho dòng thời gian, thẻ, chip và nhịp sống).
 
 Test giao diện chạy trong `node:vm` với DOM tối thiểu, nên **không thay thế** việc xem trên trình duyệt thật (font, hoạt ảnh, cảm ứng).

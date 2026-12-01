@@ -1,11 +1,14 @@
 # Kiến trúc
 
+[English](../ARCHITECTURE.md) | Tiếng Việt
+
 ## Luồng dữ liệu
 
 ```mermaid
 flowchart LR
     CJ["~/.claude/projects<br/>*.jsonl"] --> S
     CX["~/.codex/sessions<br/>rollout-*.jsonl"] --> S
+    CW["~/.codewhale/sessions<br/>*.json"] --> S
     AG["~/.gemini/antigravity-cli<br/>conversations/*.db"] --> A["AgySource<br/>luồng phụ, chỉ đọc"]
     A --> S["Scanner<br/>chỉ mục trong bộ nhớ"]
     PR["PowerShell<br/>Win32_Process / 3 giây"] --> S
@@ -23,12 +26,12 @@ Mọi nguồn chỉ đọc. Chỉ mục nằm trong bộ nhớ; khởi động l
 | `server.mjs` | HTTP chỉ GET, SSE, phục vụ `public/`, kiểm `Host`, bắt lỗi mức tiến trình để một nguồn lỗi không làm chết bảng |
 | `lib/scanner.mjs` | điều phối quét: khám phá tệp, đọc phần nối thêm, dựng danh sách run, phát sự kiện `change` |
 | `lib/scan-workers.mjs`, `lib/scanner-worker.mjs` | nhóm tối đa 4 luồng phụ chỉ dùng cho lượt quét đầu lớn; mỗi tệp vẫn được xử lý tuần tự |
-| `lib/parsers.mjs` | phân tích lệnh giao việc, che bí mật, ghép Codex, quy tắc phân làn model, lời nhắc |
+| `lib/parsers.mjs` | phân tích lệnh giao việc, trích kết quả Codewhale, che bí mật, ghép Codex (`mergeCodex`) và Codewhale (`mergeCodewhale`), quy tắc phân làn model, lời nhắc |
 | `lib/agy.mjs` | đọc SQLite của agy (chỉ đọc, luồng riêng), giải mã trường protobuf (mốc giờ, lời nhắc, thư mục, token), ghép với lệnh Claude |
-| `lib/tokens.mjs` | chuẩn hóa và cộng dồn token cho Claude, Codex, agy; tính `tokens24h`, `busyMs24h`, `tokensRunning` |
+| `lib/tokens.mjs` | chuẩn hóa và cộng dồn token cho Claude, Codex, agy, Codewhale; tính `tokens24h`, `busyMs24h`, `tokensRunning` |
 | `lib/projects.mjs` | xác định dự án theo thư mục project của Claude, dự án ngoài Claude, giao chéo, lý do "không rõ" |
 | `lib/prompt-files.mjs` | đọc dòng đầu của tệp lời nhắc theo danh sách cho phép |
-| `lib/processes.mjs` | quét tiến trình `agy`, `codex` đang chạy |
+| `lib/processes.mjs` | quét tiến trình có tên khớp `agy`, `codex`, `codewhale`, `codew`, `claude`, `node` và lọc dòng lệnh gọi `agy`, `codex`, `codewhale`/`codew` đang chạy (bỏ qua wrapper `deepseek-exec.mjs` vì tiến trình con `codewhale` đã đại diện, tránh đếm đôi) |
 | `lib/codex-config.mjs` | đọc đúng hai khóa `model` và `model_reasoning_effort` |
 | `public/` | giao diện thuần (`app.js`, `mindmap.js`, `mindmap-layout.js`, `counters.js`, `wake-lock.js`, `model-labels.js`, `activity.js`, `styles.css`) |
 | `bin/agent-board.mjs`, `bin/agent-board.cmd` | lệnh `start`, `stop`, `restart`, `status` |
@@ -37,6 +40,7 @@ Mọi nguồn chỉ đọc. Chỉ mục nằm trong bộ nhớ; khởi động l
 ## Quét tăng dần
 
 - Tệp JSONL được đọc theo luồng, nhớ offset byte, chỉ đọc phần nối thêm mỗi 5 giây; tệp mới được tìm mỗi 30 giây. Dòng chưa hoàn chỉnh được đọc lại ở lượt sau; dòng vượt 16 MiB bị bỏ qua kèm cảnh báo.
+- Tệp phiên Codewhale (`~/.codewhale/sessions/*.json`, bỏ qua `session_boot_owners.json`; tìm tệp mới mỗi 30 giây) kiểm tra kích thước, mtime và inode mỗi 5 giây; vì mỗi tệp là một tài liệu JSON trọn vẹn nên khi đổi sẽ khởi tạo lại mục chỉ mục và đọc, phân tích lại toàn bộ trên luồng chính (bỏ qua tệp rỗng hoặc vượt 16 MiB).
 - Hội thoại agy kiểm tra dấu vân tay `.db` và `.db-wal` (kích thước, mtime) mỗi 5 giây; chỉ tệp đổi mới được phân tích lại. Các lần `refresh()` chồng nhau được gộp thành một.
 - Tiến trình Windows lấy bằng PowerShell mỗi 3 giây, không bao giờ chạy hai lượt đồng thời.
 - Trong lượt quét đầu, `rebuild()` (dựng lại danh sách run) chỉ chạy tối đa mỗi 5 giây vì đắt theo số run; tiến độ vẫn phát mỗi 400 ms. Công việc đồng bộ dài được cắt lát khoảng 15 ms và nhường vòng lặp.
