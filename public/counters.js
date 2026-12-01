@@ -21,9 +21,15 @@ export function formatTokens(n) {
 
 export function tokenBreakdown(tokens) {
   if (!tokens) return 'Chưa đọc được token';
-  if (tokens.totalOnly) return `Tổng: ${integer.format(amount(tokens.total))} token (số liệu gộp của phiên, chưa tách vào/ra)`;
+  if (tokens.totalOnly) {
+    const scope = tokens.runsWithTokens != null ? 'số liệu gộp, chưa tách vào/ra' : 'số liệu gộp của phiên, chưa tách vào/ra';
+    return `Tổng: ${integer.format(amount(tokens.total))} token (${scope})`;
+  }
   const labels = ['Vào', 'Cache đọc', 'Cache ghi', 'Ra', 'Suy luận (nằm trong ra)', 'Tổng'];
-  return fields.map((key, i) => `${labels[i]}: ${integer.format(amount(tokens[key]))} token`).join(' · ');
+  const parts = fields.slice(0, 5).map((key, i) => `${labels[i]}: ${integer.format(amount(tokens[key]))} token`);
+  if (tokens.unsplit !== undefined) parts.push(`Chưa tách vào/ra: ${integer.format(amount(tokens.unsplit))} token`);
+  parts.push(`${labels[5]}: ${integer.format(amount(tokens.total))} token`);
+  return parts.join(' · ');
 }
 
 export function coverageText(value, total) {
@@ -53,14 +59,29 @@ export function laneCounters(lane, now, receivedAt = now) {
 export function rangeCounters(runs, now = Date.now(), { from = -Infinity, to = Infinity } = {}) {
   const tokens = Object.fromEntries(fields.map(key => [key, 0]));
   const intervals = [];
-  let runsWithTokens = 0;
+  let runsWithTokens = 0, totalOnlyRuns = 0, unsplit = 0;
   for (const run of runs) {
     if (run.tokens) {
       runsWithTokens++;
-      for (const key of fields) tokens[key] += amount(run.tokens[key]);
+      if (run.tokens.totalOnly) {
+        totalOnlyRuns++;
+        const total = amount(run.tokens.total);
+        tokens.total += total;
+        unsplit += total;
+      } else {
+        for (const key of fields) tokens[key] += amount(run.tokens[key]);
+        if (run.tokens.unsplit !== undefined) {
+          totalOnlyRuns++;
+          unsplit += amount(run.tokens.unsplit);
+        }
+      }
     }
     const start = Math.max(from, run.start), end = Math.min(to, run.running ? now : run.end ?? now);
     if (Number.isFinite(start) && Number.isFinite(end) && end > start) intervals.push([start, end]);
+  }
+  if (totalOnlyRuns > 0) {
+    if (totalOnlyRuns === runsWithTokens) { tokens.totalOnly = true; tokens.runsWithTokens = runsWithTokens; }
+    else tokens.unsplit = unsplit;
   }
   intervals.sort((a, b) => a[0] - b[0]);
   let busyMs = 0, right = -Infinity;
@@ -78,10 +99,11 @@ export function nodeCounters(runs, lane, now, range) {
   const brief = busyMs >= 3600_000 ? `${Math.floor(busyMs / 3600_000)} giờ`
     : busyMs >= 60_000 ? `${Math.floor(busyMs / 60_000)} phút` : formatDuration(busyMs);
   const tokenText = tokens ? `${formatTokens(tokens.total)} token` : 'chưa đọc được token';
+  const extra = tokens && (tokens.totalOnly || tokens.unsplit !== undefined) ? `, ${tokenBreakdown(tokens)}` : '';
   return {
     ...counters,
     counterText: brief + (tokens ? ` · ${tokenText}` : ''),
     counterDescription: `thời gian chạy ${formatDuration(busyMs)}, ${tokens ? `token ${formatTokens(tokens.total)}` : tokenText}`
-      + ` (${runsWithTokens}/${runsTotal} lần giao có số liệu)` + (tokens ? '' : `, ${unreadTokenReason(lane)}`),
+      + ` (${runsWithTokens}/${runsTotal} lần giao có số liệu)` + (tokens ? extra : `, ${unreadTokenReason(lane)}`),
   };
 }

@@ -212,6 +212,29 @@ test('tokens24h đếm độ phủ, cộng mọi thành phần và tokensRunning
   assert.equal(result.tokensRunning, 200);
 });
 
+test('laneTokenMetrics bảo toàn totalOnly khi chỉ có số liệu gộp và ghi unsplit khi trộn hai loại', () => {
+  const split = { input: 10, cacheRead: 20, cacheWrite: 30, output: 40, reasoning: 5, total: 100 };
+  const unsplitA = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, reasoning: 0, total: 300, totalOnly: true };
+  const unsplitB = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, reasoning: 0, total: 700, totalOnly: true };
+  const onlyTotal = laneTokenMetrics([
+    interval(BASE - 2000, BASE - 1000, unsplitA),
+    interval(BASE - 900, null, unsplitB, true),
+    interval(BASE - 500, BASE, null),
+  ], BASE);
+  assert.deepEqual(onlyTotal.tokens24h, {
+    ...ZERO, total: 1000, runsWithTokens: 2, runsTotal: 3, totalOnly: true,
+  });
+  assert.equal(onlyTotal.tokensRunning, 700);
+
+  const mixed = laneTokenMetrics([
+    interval(BASE - 2000, BASE - 1000, split),
+    interval(BASE - 900, BASE - 100, unsplitA),
+  ], BASE);
+  assert.deepEqual(mixed.tokens24h, {
+    input: 10, cacheRead: 20, cacheWrite: 30, output: 40, reasoning: 5, total: 400, runsWithTokens: 2, runsTotal: 2, unsplit: 300,
+  });
+});
+
 test('Làn rỗng có bộ đếm đầy đủ bằng không', () => {
   const { scanner } = fixture();
   for (const lane of scanner.state(BASE).lanes) {

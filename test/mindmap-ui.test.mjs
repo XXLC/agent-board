@@ -227,6 +227,26 @@ test('Phụ đề làn, gốc Claude và tooltip lá có token đúng khoảng, 
   for (const [group, position] of all) assert.equal(group.attributes.transform, position);
   assert.equal(lane.circle.attributes.r, radius);
   assert.equal(ui.ids.get('mindmap').attributes.viewBox, view);
+
+  // Bóng làn và dự án DeepSeek chỉ-tổng và trộn trên sơ đồ không in thành phần 0 sai nghĩa.
+  const dsA = { ...sample, id: 'ds-a', lane: 'DeepSeek', running: false, start: now - 120_000, end: now - 60_000,
+    tokens: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, reasoning: 0, total: 40_000, totalOnly: true } };
+  const dsB = { ...dsA, id: 'ds-b', start: now - 50_000, end: now - 10_000,
+    tokens: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, reasoning: 0, total: 20_000, totalOnly: true } };
+  ui.window.boardMindmap.update([dsA, dsB], () => {}, 'ds-total', [], [], { from: now - 600_000, to: now });
+  for (const id of ['lane:DeepSeek', 'project:DeepSeek:dự-án']) {
+    const node = ui.evaluate(`nodeElements.get('${id}')`);
+    assert.match(node.counterLabel.textContent, /60\.000 token/);
+    assert.match(node.title.textContent, /Tổng: 60\.000 token \(số liệu gộp, chưa tách vào\/ra\)/);
+    assert.doesNotMatch(node.title.textContent, /\b0 token\b/);
+  }
+  const dsSplit = { ...dsA, id: 'ds-split', tokens: { input: 100, cacheRead: 50, cacheWrite: 0, output: 25, reasoning: 5, total: 175 } };
+  ui.window.boardMindmap.update([dsA, dsSplit], () => {}, 'ds-mixed', [], [], { from: now - 600_000, to: now });
+  for (const id of ['lane:DeepSeek', 'project:DeepSeek:dự-án']) {
+    const node = ui.evaluate(`nodeElements.get('${id}')`);
+    assert.match(node.counterLabel.textContent, /40\.175 token/);
+    assert.match(node.title.textContent, /Vào: 100 token .* Chưa tách vào\/ra: 40\.000 token · Tổng: 40\.175 token/);
+  }
 });
 
 test('Nhịp sơ đồ chỉ đổi textContent, không dựng hay bố cục; aria đổi thô 30 giây và dừng ở tab ẩn', () => {

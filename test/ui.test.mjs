@@ -108,6 +108,36 @@ test('Dải thường, chip chỉ sơ đồ và thẻ hiện token, độ phủ,
   assert.match(ui.evaluate("cardElements.get('Argon').counter.textContent"), /Token: chưa đọc được · chạy 3 giây/);
 });
 
+test('Thẻ, chip 24 giờ, chip theo khoảng và chip sơ đồ của làn DeepSeek hiện câu chỉ-tổng hoặc phần chưa tách, không in 0 token', () => {
+  const ui = board();
+  const state = counterState();
+  state.lanes.push({
+    lane: 'DeepSeek', state: 'Rảnh', busyMs24h: 12_000, tokensRunning: 0,
+    tokens24h: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, reasoning: 0, total: 80_000, runsWithTokens: 2, runsTotal: 3, totalOnly: true },
+  });
+  ui.stateEvents.get('state')({ data: JSON.stringify(state) });
+  ui.evaluate(`hours = 24; runs = [
+    { id: 'ds-1', lane: 'DeepSeek', start: end - 60_000, end: end - 30_000, tokens: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, reasoning: 0, total: 50_000, totalOnly: true } },
+    { id: 'ds-2', lane: 'DeepSeek', start: end - 20_000, end: end - 10_000, tokens: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, reasoning: 0, total: 30_000, totalOnly: true } },
+  ]; renderChart();`);
+  const cardTitle = ui.evaluate("cardElements.get('DeepSeek').counter.title");
+  const chip24Title = ui.ids.get('counters').children[4].title;
+  const map24Title = ui.ids.get('map-counters').children[4].title;
+  const rangeTitle = ui.ids.get('range-counters').children[4].title;
+  const mapRangeTitle = ui.ids.get('map-counters').children[4].children[2].title;
+  for (const title of [cardTitle, chip24Title, map24Title, rangeTitle, mapRangeTitle]) {
+    assert.match(title, /Tổng: 80\.000 token \(số liệu gộp, chưa tách vào\/ra\)/);
+    assert.doesNotMatch(title, /\b0 token\b/);
+  }
+  // Trộn lần chạy có tách và lần chạy totalOnly trên cùng dải theo khoảng.
+  ui.evaluate(`runs.push({ id: 'ds-3', lane: 'DeepSeek', start: end - 9_000, end: end - 1_000,
+    tokens: { input: 600, cacheRead: 400, cacheWrite: 0, output: 50, reasoning: 10, total: 1050 } }); renderChart();`);
+  for (const title of [ui.ids.get('range-counters').children[4].title, ui.ids.get('map-counters').children[4].children[2].title]) {
+    assert.match(title, /Vào: 600 token · Cache đọc: 400 token · Cache ghi: 0 token · Ra: 50 token · Suy luận \(nằm trong ra\): 10 token/);
+    assert.match(title, /10 token · Chưa tách vào\/ra: 80\.000 token · Tổng: 81\.050 token/);
+  }
+});
+
 test('Bộ đếm theo khoảng theo bộ lọc, hợp thời gian chồng nhau, tách biệt thẻ 24 giờ', () => {
   const ui = board();
   ui.stateEvents.get('state')({ data: JSON.stringify(counterState()) });

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extractCodewhaleOutput, mergeCodewhale, parseCommands, resultStatus } from '../lib/parsers.mjs';
+import { summarizeProcesses } from '../lib/processes.mjs';
 import { tokenBreakdown } from '../public/counters.js';
 import { LANE_LABELS } from '../public/model-labels.js';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -116,4 +117,78 @@ test('Phiên Codewhale có chuỗi giống khóa trong nội dung vẫn được
     assert.equal(entry.cwd, 'D:\\Workspace\\app');
     assert.ok(!JSON.stringify(entry).includes('sk-test-0000'));
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('Wrapper deepseek-exec.mjs và cây con codewhale trên Windows luôn cho đúng một run đang chạy (script không đuôi, bản portable, lời nhắc có chữ codewhale)', () => {
+  const t0 = '2026-12-01T10:00:00.000Z', t1 = '2026-12-01T10:00:00.050Z', t2 = '2026-12-01T10:00:00.180Z';
+  const wrapper = {
+    Name: 'node.exe', ProcessId: 100, CreationDate: t0,
+    CommandLine: '"C:\\Program Files\\nodejs\\node.exe" D:\\Workspace\\ai-standalone-bridge\\src\\deepseek-exec.mjs'
+      + ' --cwd D:\\Workspace\\app --prompt-file C:\\tmp\\viec-codewhale.md --auto --model deepseek-flash',
+  };
+  // Dạng 1 (npm global trên Windows): wrapper -> node .../codewhale/bin/codewhale.js -> .../bin/downloads/codewhale.exe
+  const npmShim = {
+    Name: 'node.exe', ProcessId: 101, CreationDate: t1,
+    CommandLine: '"C:\\Program Files\\nodejs\\node.exe" "C:\\Users\\x\\AppData\\Roaming\\npm\\node_modules\\codewhale\\bin\\codewhale.js"'
+      + ' exec --auto --model deepseek-flash -- "Kiểm tra phiên codewhale tổng hợp"',
+  };
+  const downloadedExe = {
+    Name: 'codewhale.exe', ProcessId: 102, CreationDate: t2,
+    CommandLine: '"C:\\Users\\x\\AppData\\Roaming\\npm\\node_modules\\codewhale\\bin\\downloads\\codewhale.exe"'
+      + ' exec --auto --model deepseek-flash -- "Kiểm tra phiên codewhale tổng hợp"',
+  };
+  const liveNpm = summarizeProcesses([wrapper, npmShim, downloadedExe]);
+  assert.equal(liveNpm.length, 1);
+  assert.equal(liveNpm[0].lane, 'DeepSeek');
+  assert.equal(liveNpm[0].model, 'deepseek-flash');
+
+  // Dạng 2: wrapper -> codewhale.exe trực tiếp, lời nhắc có chữ codewhale.
+  const directWrapper = {
+    Name: 'node.exe', ProcessId: 200, CreationDate: t0,
+    CommandLine: 'node D:\\Workspace\\ai-standalone-bridge\\src\\deepseek-exec.mjs --cwd D:\\Workspace\\app --prompt "Kiểm tra codewhale tổng hợp" --model deepseek-flash',
+  };
+  const directExe = {
+    Name: 'codewhale.exe', ProcessId: 201, CreationDate: t1,
+    CommandLine: '"C:\\Tools\\codewhale.exe" exec --model deepseek-flash -- "Kiểm tra codewhale tổng hợp"',
+  };
+  assert.equal(summarizeProcesses([directWrapper, directExe]).length, 1);
+
+  // Dạng 3: wrapper -> node <script không đuôi .js> (nhánh shebang trong resolveCodewhale).
+  const shebangScript = {
+    Name: 'node.exe', ProcessId: 301, CreationDate: t1,
+    CommandLine: '"C:\\Program Files\\nodejs\\node.exe" "C:\\Tools\\bin\\codewhale" exec --auto --model deepseek-flash -- "Kiểm tra shebang tổng hợp"',
+  };
+  const liveShebang = summarizeProcesses([wrapper, shebangScript]);
+  assert.equal(liveShebang.length, 1);
+  assert.equal(liveShebang[0].prompt, 'Kiểm tra shebang tổng hợp');
+
+  // Dạng 4: wrapper -> cmd.exe /d /s /c codewhale.bat -> codewhale-windows-x64.exe (gói zip Windows).
+  const cmdBatch = {
+    Name: 'cmd.exe', ProcessId: 401, CreationDate: t1,
+    CommandLine: 'C:\\Windows\\system32\\cmd.exe /d /s /c "C:\\Tools\\codewhale.bat" exec --auto --model deepseek-flash -- "Kiểm tra gói portable tổng hợp"',
+  };
+  const portableExe = {
+    Name: 'codewhale-windows-x64.exe', ProcessId: 402, CreationDate: t2,
+    CommandLine: '"C:\\Tools\\codewhale-windows-x64.exe" exec --auto --model deepseek-flash -- "Kiểm tra gói portable tổng hợp"',
+  };
+  const livePortable = summarizeProcesses([wrapper, cmdBatch, portableExe]);
+  assert.equal(livePortable.length, 1);
+  assert.equal(livePortable[0].prompt, 'Kiểm tra gói portable tổng hợp');
+
+  // Ghép với bản ghi claude-tool của wrapper: giữ đúng một thanh đang chạy và giữ dự án từ --cwd của wrapper.
+  const scanner = new Scanner({});
+  const entry = scanner.makeFile('phiên-tổng-hợp.jsonl', 'claude');
+  scanner.files.set(entry.file, entry);
+  scanner.line(entry, JSON.stringify({
+    type: 'assistant', uuid: 'u1', sessionId: '00000000-0000-0000-0000-000000000099', cwd: 'D:\\Workspace\\nguon', timestamp: t0,
+    message: { model: 'claude-sonnet-5-5', content: [{
+      type: 'tool_use', id: 'tool-ds-1', name: 'Bash',
+      input: { command: wrapper.CommandLine, run_in_background: true },
+    }] },
+  }));
+  scanner.live = liveNpm;
+  const dsRuns = scanner.runs(Date.parse(t2) + 1000).filter(r => r.lane === 'DeepSeek');
+  assert.equal(dsRuns.length, 1);
+  assert.equal(dsRuns[0].running, true);
+  assert.equal(dsRuns[0].project, 'D:\\Workspace\\app');
 });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDuration, formatTokens, tokenBreakdown, coverageText, laneCounters, rangeCounters } from '../public/counters.js';
+import { formatDuration, formatTokens, tokenBreakdown, coverageText, laneCounters, rangeCounters, nodeCounters } from '../public/counters.js';
 
 const tokens = { input: 10, cacheRead: 20, cacheWrite: 30, output: 40, reasoning: 15, total: 100 };
 
@@ -70,4 +70,56 @@ test('Bộ đếm làn chỉ cộng phần trôi từ lần nhận mới và ch�
   assert.equal(laneCounters({ ...lane, running: false }, 5000, 2000).busyMs, 10_000);
   assert.equal(laneCounters(lane, 1000, 2000).busyMs, 10_000);
   assert.equal(laneCounters(lane, 5000, 2000).runningTokens, 55);
+});
+
+test('Bộ đếm gộp giữ cờ totalOnly khi chỉ có tổng, tách riêng phần không tách được khi trộn, giữ nguyên khi không có totalOnly', () => {
+  const totalOnlyA = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, reasoning: 0, total: 45_000, totalOnly: true };
+  const totalOnlyB = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, reasoning: 0, total: 15_000, totalOnly: true };
+  // Một phiên đơn lẻ: giữ câu của phiên.
+  assert.equal(tokenBreakdown(totalOnlyA), 'Tổng: 45.000 token (số liệu gộp của phiên, chưa tách vào/ra)');
+
+  // Mọi lần chạy có token đều totalOnly: không in thành phần 0, dùng câu chỉ-tổng cho số cộng gộp.
+  const allTotal = rangeCounters([
+    { start: 0, end: 1000, tokens: totalOnlyA },
+    { start: 1000, end: 2000, tokens: totalOnlyB },
+    { start: 2000, end: 3000, tokens: null },
+  ], 5000);
+  assert.equal(allTotal.tokens.total, 60_000);
+  assert.equal(allTotal.tokens.totalOnly, true);
+  assert.equal(tokenBreakdown(allTotal.tokens), 'Tổng: 60.000 token (số liệu gộp, chưa tách vào/ra)');
+  assert.doesNotMatch(tokenBreakdown(allTotal.tokens), /\b0 token\b/);
+
+  // Trộn cả hai loại: hiện thành phần phần có tách và phần chưa tách sao cho tổng khớp đúng.
+  const mixed = rangeCounters([
+    { start: 0, end: 1000, tokens },
+    { start: 1000, end: 2000, tokens: totalOnlyA },
+    { start: 2000, end: 3000, tokens: totalOnlyB },
+  ], 5000);
+  assert.equal(mixed.tokens.total, 60_100);
+  assert.equal(mixed.tokens.totalOnly, undefined);
+  assert.equal(mixed.tokens.unsplit, 60_000);
+  assert.equal(mixed.tokens.input + mixed.tokens.cacheRead + mixed.tokens.cacheWrite + mixed.tokens.output + mixed.tokens.unsplit, mixed.tokens.total);
+  assert.equal(
+    tokenBreakdown(mixed.tokens),
+    'Vào: 10 token · Cache đọc: 20 token · Cache ghi: 30 token · Ra: 40 token · Suy luận (nằm trong ra): 15 token · Chưa tách vào/ra: 60.000 token · Tổng: 60.100 token',
+  );
+
+  // Không có lần totalOnly nào: chuỗi hiển thị và nodeCounters giữ y nguyên như cũ.
+  const splitOnly = rangeCounters([{ start: 0, end: 60_000, tokens }], 60_000);
+  assert.equal(splitOnly.tokens.total, 100);
+  assert.equal(splitOnly.tokens.totalOnly, undefined);
+  assert.equal(splitOnly.tokens.unsplit, undefined);
+  assert.equal(tokenBreakdown(splitOnly.tokens), tokenBreakdown(tokens));
+  assert.equal(
+    nodeCounters([{ start: 0, end: 60_000, tokens }], 'Codex', 60_000).counterDescription,
+    'thời gian chạy 1 phút 0 giây, token 100 (1/1 lần giao có số liệu)',
+  );
+  assert.equal(
+    nodeCounters([{ start: 0, end: 60_000, tokens: totalOnlyA }, { start: 0, end: 60_000, tokens: totalOnlyB }], 'DeepSeek', 60_000).counterDescription,
+    'thời gian chạy 1 phút 0 giây, token 60.000 (2/2 lần giao có số liệu), Tổng: 60.000 token (số liệu gộp, chưa tách vào/ra)',
+  );
+  assert.match(
+    nodeCounters([{ start: 0, end: 60_000, tokens }, { start: 0, end: 60_000, tokens: totalOnlyA }], 'DeepSeek', 60_000).counterDescription,
+    /token 45\.100 \(2\/2 lần giao có số liệu\), Vào: 10 token .* Chưa tách vào\/ra: 45\.000 token · Tổng: 45\.100 token$/,
+  );
 });
