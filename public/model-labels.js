@@ -19,13 +19,13 @@ export function modelLabel(rawModel) {
   } else if ((match = raw.match(/^gemini-pro-orchestrator(?:-([a-z]+))?$/))) {
     label.family = 'orchestrator';
     label.name = `Gemini Orchestrator (${capitalize(match[1] || 'carbon')})`;
-  } else if ((match = base.match(/^gemini-(\d+(?:[-.]\d+)*)-([a-z]+)(-lite)?$/))) {
+  } else if ((match = base.match(/^gemini-(\d+(?:[-.]\d+)*)-([a-z]+)(-lite|-tiered)?$/))) {
     label.family = match[2]; label.version = match[1].replaceAll('-', '.');
     const title = capitalize(match[2]);
-    const lite = match[3] ? ' Lite' : '';
+    const variant = match[3] ? ` ${capitalize(match[3].slice(1))}` : '';
     label.name = match[2] === 'flash' || match[2] === 'pro'
-      ? `Gemini ${label.version} ${title}${lite}`
-      : `Gemini ${title}${lite}`;
+      ? `Gemini ${label.version} ${title}${variant}`
+      : `Gemini ${title}${variant}`;
     label.effort = suffix?.[1] || '';
   } else if (raw.startsWith('gpt-')) label.family = 'gpt';
   else if (raw.startsWith('deepseek-')) label.family = 'deepseek';

@@ -102,6 +102,14 @@ function renderRangeCounters(filtered) {
     }
   }
 }
+function recentModelSummary(lane, unit = '', emptyText = '') {
+  const counts = {
+    ...Object.fromEntries(latestPerFamily(Object.keys(lane.models7d || {})).map(model => [model, 0])),
+    ...(lane.models24h || {}),
+  };
+  const summary = modelSummary(Object.entries(counts).filter(([model]) => model).map(([model, count]) => ({ model, count })), unit);
+  return summary ? `24 giờ: ${summary}` : emptyText;
+}
 function renderCards() {
   if (!state) return;
   for (const lane of state.lanes) {
@@ -115,14 +123,14 @@ function renderCards() {
     const model = { lane: lane.lane, model: raw, effort: lane.effort };
     card.model.textContent = modelText(model);
     card.model.title = modelText(model, true) + (modelNote(model) ? ` · ${modelNote(model)}` : '');
-    // Liệt kê cả model hiện hành (phiên bản mới nhất mỗi họ) đã dùng trong 7 ngày nhưng chưa có đoạn nào trong 24 giờ (số 0), ví dụ Opus 5.5.
-    const claudeModelCounts = { ...Object.fromEntries(latestPerFamily(Object.keys(lane.models7d || {})).map(model => [model, 0])), ...(lane.models24h || {}) };
+    // Liệt kê cả model hiện hành (phiên bản mới nhất mỗi họ) đã dùng trong 7 ngày nhưng chưa có lần chạy trong 24 giờ (số 0).
     card.modelSummary.textContent = lane.lane === 'Claude'
-      ? '24 giờ: ' + (modelSummary(
-        Object.entries(claudeModelCounts).filter(([model]) => model).map(([model, count]) => ({ model, count })), 'đoạn') || 'Chưa có đoạn hoạt động')
+      ? recentModelSummary(lane, 'đoạn', '24 giờ: Chưa có đoạn hoạt động')
       : lane.lane === 'Argon' ? newGeminiModelsText(Object.keys(lane.models7d || {})) : '';
     const codexDefault = state.config?.codexDefault;
-    card.config.textContent = lane.lane === 'Codex' && codexDefault ? `Cấu hình hiện tại: ${modelText(codexDefault)}` : '';
+    card.config.textContent = lane.lane === 'Codex' && codexDefault
+      ? `Cấu hình hiện tại: ${modelText(codexDefault)}`
+      : ['Opus', 'Argon'].includes(lane.lane) ? recentModelSummary(lane) : '';
     card.prompt.textContent = lane.prompt || 'Chưa có lời nhắc từ nguồn';
     card.prompt.title = lane.promptTitle || card.prompt.textContent;
     card.project.textContent = lane.crossProject ? crossProjectCardText(lane) : lane.projectLabel;

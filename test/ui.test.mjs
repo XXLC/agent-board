@@ -540,3 +540,33 @@ test('Thẻ Claude liệt kê cả model đã dùng trong 7 ngày nhưng chưa c
   ui.evaluate(`state = { lanes: [{ lane: 'Claude', knownModel: 'claude-sonnet-5-5', state: 'Rảnh', models24h: { 'claude-sonnet-5-5': 3 } }] }; renderCards();`);
   assert.equal(ui.evaluate("cardElements.get('Claude').modelSummary.textContent"), '24 giờ: Sonnet 5.5 x 3 đoạn');
 });
+
+test('Thẻ Gemini và Antigravity Claude liệt kê đủ các họ model trong 24 giờ và 7 ngày ngay trên thẻ', () => {
+  const ui = board();
+  ui.evaluate(`
+    state = { lanes: [
+      {
+        lane: 'Argon', state: 'Đang chạy', activeCount: 3, running: true, start: Date.now() - 10_000,
+        knownModel: 'gemini-4-neon-high',
+        models24h: { 'gemini-4-neon-high': 4, 'gemini-4-neon-medium': 3, 'gemini-4-hydrogen-high': 5, 'gemini-4-carbon-medium': 2 },
+        models7d: { 'gemini-4-neon-high': 10, 'gemini-4-hydrogen-high': 8, 'gemini-4-carbon-medium': 6, 'gemini-3.8-flash-high': 4, 'gemini-3.5-flash-lite': 1 },
+      },
+      {
+        lane: 'Opus', state: 'Rảnh', knownModel: 'claude-sonnet-5-5-high',
+        models24h: {},
+        models7d: { 'claude-sonnet-5-5-high': 6, 'claude-opus-5-5-high': 2, 'claude-opus-5': 1 },
+      },
+    ] };
+    renderCards();
+  `);
+  assert.equal(ui.evaluate("cardElements.get('Argon').model.textContent"), 'Gemini Neon · high');
+  assert.equal(ui.evaluate("cardElements.get('Argon').modelSummary.textContent"), '');
+  assert.equal(
+    ui.evaluate("cardElements.get('Argon').config.textContent"),
+    '24 giờ: Gemini Neon x 7 · Gemini Hydrogen x 5 · Gemini Carbon x 2 · Gemini 3.8 Flash x 0',
+  );
+  assert.equal(
+    ui.evaluate("cardElements.get('Opus').config.textContent"),
+    '24 giờ: Opus 5.5 x 0 · Sonnet 5.5 x 0',
+  );
+});

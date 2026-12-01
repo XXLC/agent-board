@@ -7,7 +7,7 @@ npm test                      # tương đương: node --test
 node --disable-warning=ExperimentalWarning --test    # ẩn cảnh báo node:sqlite thử nghiệm
 ```
 
-Test dùng dữ liệu tổng hợp (JSONL và SQLite tạo tạm trong `.cache`), không đụng bản ghi thật và không chứa bí mật hay tên thật. Hiện bộ kiểm thử có **245 kiểm thử đạt, 0 lỗi** khi chạy `node --test`. Mỗi lỗi đã sửa có test hồi quy; khi sửa một lỗi, nên kiểm tra bằng đột biến rằng test mới thật sự thất bại với mã cũ (đặt lại logic cũ, chạy test, rồi khôi phục).
+Test dùng dữ liệu tổng hợp (JSONL và SQLite tạo tạm trong `.cache`), không đụng bản ghi thật và không chứa bí mật hay tên thật. Hiện bộ kiểm thử có **269 kiểm thử đạt, 0 lỗi** khi chạy `node --test`. Mỗi lỗi đã sửa có test hồi quy; khi sửa một lỗi, nên kiểm tra bằng đột biến rằng test mới thật sự thất bại với mã cũ (đặt lại logic cũ, chạy test, rồi khôi phục).
 
 Các tệp kiểm thử trong `test/`:
 

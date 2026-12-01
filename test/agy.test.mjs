@@ -56,9 +56,93 @@ test('Model agy phải khớp chặt, bỏ tên tệp và placeholder gây nhi�
     assert.equal(extractModel(Buffer.concat([field('claude-bridge-setup.md'), field(model)])), model);
   }
   for (const model of ['claude-bridge-setup.md', 'gemini-notes.md', 'MODEL_PLACEHOLDER_M417', 'claude-opus',
-    'gemini-', 'tien-claude-opus-5-high', 'tien-gemini-4-neon-high']) {
+    'gemini-', 'gemini-.', 'gemini-4-carbon-', 'claude-sonnet-5-5-high.',
+    'tien-claude-opus-5-high', 'tien-gemini-4-neon-high']) {
     assert.equal(extractModel(field(model)), '');
   }
+});
+
+test('Đọc model từ trường 3.28 và 1.19 trong protobuf, bỏ bảng định tuyến 3.13 flash-lite và văn bản 1.1/1.2 nhưng giữ khi chọn thật', async t => {
+  const f = (num, payload) => {
+    const bytes = Buffer.from(payload);
+    return Buffer.concat([integer(num * 8 + 2), integer(bytes.length), bytes]);
+  };
+  const routingTable = f(13, f(39, Buffer.concat([
+    f(1, 'gemini-3.5-flash-lite'),
+    f(2, 'gemini-4-hydrogen-tiered-high'),
+    f(3, 'gemini-3.8-flash-tiered'),
+  ])));
+  const chatTurn = (baseModel, withPrompts = true) => Buffer.concat([
+    ...(withPrompts ? [
+      f(1, 'Hệ thống nhắc gemini-bridge claude-sonnet-5-5-high gemini-3.5-flash-lite'),
+      f(2, 'Lời nhắc tổng hợp bàn về gemini-3.5-flash-lite và gemini-4-argon-low'),
+    ] : []),
+    f(19, baseModel),
+  ]);
+  for (const [requested, baseModel] of [
+    ['gemini-4-carbon-medium', 'gemini-4-carbon'],
+    ['gemini-4-hydrogen-high', 'gemini-4-hydrogen'],
+    ['gemini-4-neon-medium', 'gemini-4-neon'],
+    ['claude-sonnet-5-5-high', 'claude-sonnet-5-5-high'],
+    ['gemini-3.8-flash-low', 'gemini-3.8-flash'],
+    ['gemini-3.5-flash-lite', 'gemini-3.5-flash-lite'],
+  ]) {
+    const uncompacted = Buffer.concat([
+      f(2, 'x'),
+      f(3, Buffer.concat([routingTable, f(28, requested)])),
+      f(1, chatTurn(baseModel, true)),
+    ]);
+    assert.equal(extractModel(uncompacted), requested);
+    // Kể cả khi trường 1 đứng trước trường 3, vẫn ưu tiên 3.28 có đủ mức suy luận.
+    const reversed = Buffer.concat([f(1, chatTurn(baseModel, true)), f(3, Buffer.concat([routingTable, f(28, requested)]))]);
+    assert.equal(extractModel(reversed), requested);
+  }
+  // Hàng đã nén không có trường 3 hoặc 3.28 là placeholder thì dự phòng sang 1.19, vẫn bỏ 1.1/1.2/3.13.
+  assert.equal(extractModel(f(1, chatTurn('gemini-4-hydrogen', true))), 'gemini-4-hydrogen');
+  assert.equal(extractModel(f(1, chatTurn('gemini-3.5-flash-lite', false))), 'gemini-3.5-flash-lite');
+  assert.equal(extractModel(Buffer.concat([
+    f(3, Buffer.concat([routingTable, f(28, 'MODEL_PLACEHOLDER_M525')])),
+    f(1, chatTurn('gemini-4-hydrogen', true)),
+  ])), 'gemini-4-hydrogen');
+  assert.equal(extractModel(Buffer.concat([
+    f(3, routingTable),
+    f(1, Buffer.concat([f(1, 'Chỉ có văn bản nhắc gemini-3.5-flash-lite'), f(2, 'gemini-bridge')])),
+  ])), '');
+
+  // Ghép tích hợp: hội thoại Carbon có 3.13 chứa flash-lite phải nhận đúng Carbon và ghép 1-1 với lệnh Claude, giữ nguyên tổng token.
+  const dir = await temporary(t), agy = path.join(dir, 'agy'), conversations = path.join(agy, 'conversations');
+  const claude = path.join(dir, 'claude'), codex = path.join(dir, 'codex');
+  await mkdir(conversations, { recursive: true }); await mkdir(claude); await mkdir(codex);
+  const dbFile = path.join(conversations, 'carbon.db');
+  const db = new DatabaseSync(dbFile);
+  db.exec(`CREATE TABLE trajectory_meta (trajectory_id TEXT);
+    CREATE TABLE gen_metadata (idx INTEGER, data BLOB, size INTEGER);
+    CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, status INTEGER, metadata BLOB, step_payload BLOB);`);
+  db.prepare('INSERT INTO trajectory_meta VALUES (?)').run('phiên-carbon');
+  const usage = (inp, out) => Buffer.concat([Buffer.from([8]), integer(1437), Buffer.from([16]), integer(inp), Buffer.from([24]), integer(out)]);
+  const row0 = f(1, Buffer.concat([f(4, usage(500, 120)), f(19, 'gemini-4-carbon')]));
+  const row1 = Buffer.concat([
+    f(3, Buffer.concat([routingTable, f(28, 'gemini-4-carbon-medium')])),
+    f(1, Buffer.concat([f(1, 'Hệ thống gemini-3.5-flash-lite'), f(4, usage(700, 180)), f(19, 'gemini-4-carbon')])),
+  ]);
+  db.prepare('INSERT INTO gen_metadata VALUES (?, ?, ?)').run(0, row0, row0.length);
+  db.prepare('INSERT INTO gen_metadata VALUES (?, ?, ?)').run(1, row1, row1.length);
+  db.prepare('INSERT INTO steps VALUES (?, ?, ?, ?, ?)').run(0, 14, 3, field(timestamp(base)), field('Kiểm tra tổng hợp Carbon'));
+  db.prepare('INSERT INTO steps VALUES (?, ?, ?, ?, ?)').run(1, 15, 3, field(timestamp(base + 10_000)), Buffer.alloc(0));
+  db.close();
+  await writeFile(path.join(claude, 'phiên.jsonl'), JSON.stringify({
+    type: 'assistant', timestamp: new Date(base).toISOString(), sessionId: 'claude-tổng-hợp', cwd: 'D:/Dự án',
+    message: { content: [{ type: 'tool_use', name: 'Bash', id: 'công-cụ-carbon', input: {
+      command: 'agy.exe --model gemini-4-carbon-medium -p "Kiểm tra tổng hợp Carbon"',
+    } }] },
+  }) + '\n');
+  const scanner = new Scanner({ claude, codex, agy }); t.after(() => scanner.stop());
+  await scanner.refresh(true);
+  const argonRuns = scanner.runs(base + 60_000).filter(r => r.lane === 'Argon');
+  assert.equal(argonRuns.length, 1, 'Phải ghép thành 1 run thay vì tách thêm run flash-lite trùng');
+  assert.equal(argonRuns[0].model, 'gemini-4-carbon-medium');
+  assert.equal(argonRuns[0].merged, true);
+  assert.equal(argonRuns[0].tokens?.total, 1500);
 });
 
 test('Chỉ lấy Timestamp ở trường đầu, bỏ số giả ở tương lai và quá khứ trong blob', () => {
@@ -256,7 +340,11 @@ test('Ghép agy một đối một, cặp gần nhất trước; giữ dự án 
   assert.equal(merged.project, 'D:/Dự án'); assert.equal(merged.prompt, assignments[0].prompt);
   assert.equal(merged.start, conversations[1].start); assert.equal(merged.end, conversations[1].end);
   assert.equal(merged.endEstimated, false); assert.equal(merged.endRaw, undefined);
-  assert.equal(merged.status, 'unknown'); assert.match(merged.evidence, /ghép với hội thoại agy/);
+  assert.equal(merged.status, 'ok'); assert.match(merged.evidence, /ghép với hội thoại agy/);
+  // Trạng thái lấy từ lần giao của Claude Code, không bị trạng thái "unknown" của DB agy ghi đè.
+  for (const status of ['error', 'quota', 'unknown']) {
+    assert.equal(mergeAgy([{ ...assignments[0], status }], [conversations[0]])[0].status, status);
+  }
   assert.equal(result.find(r => r.id === 'agy-2').source, 'agy-db'); assert.equal(comparison['3'].ok, 2);
   assert.equal(mergeAgy(assignments, [{ ...conversations[0], model: 'claude-sonnet-5' }]).length, 3);
   assert.equal(mergeAgy(assignments, [{ ...conversations[0], lane: 'Argon' }]).length, 3);

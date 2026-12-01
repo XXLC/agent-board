@@ -196,6 +196,7 @@ test('Nhận diện tổng quát mọi model Gemini (Neon, Hydrogen, Carbon, Orc
     ['gemini-4-hydrogen-medium', 'Gemini Hydrogen', 'hydrogen', '4', 'medium'],
     ['gemini-4-hydrogen-high', 'Gemini Hydrogen', 'hydrogen', '4', 'high'],
     ['gemini-4-hydrogen-xhigh', 'Gemini Hydrogen', 'hydrogen', '4', 'xhigh'],
+    ['gemini-4-hydrogen-tiered-high', 'Gemini Hydrogen Tiered', 'hydrogen', '4', 'high'],
     ['gemini-pro-orchestrator', 'Gemini Orchestrator (Carbon)', 'orchestrator', '', ''],
     ['gemini-pro-orchestrator-neon', 'Gemini Orchestrator (Neon)', 'orchestrator', '', ''],
     ['gemini-pro-orchestrator-argon', 'Gemini Orchestrator (Argon)', 'orchestrator', '', ''],
@@ -228,7 +229,7 @@ test('Nhận diện tổng quát mọi model Gemini (Neon, Hydrogen, Carbon, Orc
   assert.equal(newGeminiModelsText(['gemini-4-neon-medium', 'gemini-4-xenon-high', 'gemini-4-xenon-low']),
     'Model Gemini mới phát hiện: Gemini Xenon');
   // Lệnh agy với model Gemini mới (kể cả id >= 24 ký tự không bị redact thành [đã che]) phải vào làn Argon.
-  for (const id of ['gemini-4-neon-medium', 'gemini-4-hydrogen-medium', 'gemini-pro-orchestrator-neon', 'gemini-pro-orchestrator-argon']) {
+  for (const id of ['gemini-4-neon-medium', 'gemini-4-hydrogen-medium', 'gemini-4-hydrogen-tiered-high', 'gemini-pro-orchestrator-neon', 'gemini-pro-orchestrator-argon']) {
     const parsed = parseCommands(`agy --model ${id} -p "Kiểm tra tổng hợp"`);
     assert.equal(parsed.length, 1, id);
     assert.equal(parsed[0].lane, 'Argon', id);
