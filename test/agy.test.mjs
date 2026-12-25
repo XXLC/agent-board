@@ -459,3 +459,20 @@ test('Đọc lát Uint8Array không sao chép vẫn giữ đúng offset và khô
     assert.deepEqual(extract(view), extract(blob)); assert.deepEqual(buffer, before);
   }
 });
+
+test('Lần mở chỉ đọc đầu tiên tạo -wal rỗng mới: hội thoại cũ không thành đang chạy và không bị đọc lại', async t => {
+  const dir = await temporary(t), file = path.join(dir, 'cu.db'); database(file, { status: 2 });
+  const writer = new DatabaseSync(file); writer.exec('PRAGMA journal_mode = WAL'); writer.close();
+  await rm(file + '-wal', { force: true }); await rm(file + '-shm', { force: true });
+  const old = new Date(Date.now() - 3_600_000);
+  await utimes(file, old, old);
+  const source = new AgySource(dir);
+  t.after(() => source.stop());
+  await source.refresh();
+  assert.equal(source.runs(Date.now())[0].running, false);
+  // Lần đọc đầu đã tạo -wal rỗng với mtime hiện tại; lượt sau không được coi đó là hoạt động.
+  assert.equal((await stat(file + '-wal')).size, 0);
+  await source.refresh();
+  assert.equal(source.statistics.parsedFiles, 0);
+  assert.equal(source.runs(Date.now())[0].running, false);
+});

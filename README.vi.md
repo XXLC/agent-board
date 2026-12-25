@@ -44,9 +44,11 @@ Chỉ đọc, từ thư mục home của người dùng đang chạy:
 | --- | --- | --- |
 | Claude Code | `~/.claude/projects/*/*.jsonl` | đoạn hoạt động của Claude, token từng thông điệp, lệnh giao việc (`codex exec`, `agy --model`, `codewhale exec` / alias `codew`, wrapper `node deepseek-exec.mjs`) và kết quả |
 | Codex | `~/.codex/sessions/**/rollout-*.jsonl`, hai khóa trong `~/.codex/config.toml` | giờ, model, effort, lời nhắc, token tích lũy, kết quả của từng lần Codex chạy |
-| Antigravity (`agy`) | `~/.gemini/antigravity-cli/conversations/*.db` | model, mốc giờ, thư mục làm việc, token (`gen_metadata`) của từng hội thoại |
+| Antigravity (`agy`) | `~/.gemini/antigravity-cli/conversations/*.db`, `%APPDATA%\orca\agy-sessions\<phiên>\conversations\*.db` | model, mốc giờ, thư mục làm việc, token (`gen_metadata`) của từng hội thoại |
 | Codewhale | `~/.codewhale/sessions/*.json` | mã phiên, model, thư mục làm việc, mốc giờ, lời nhắc đầu và token (`usage` / `metadata.total_tokens`) của từng phiên |
 | Tiến trình | PowerShell `Get-CimInstance Win32_Process` mỗi 3 giây | tín hiệu "đang chạy" trực tiếp |
+
+Các agent chạy trong **Orca** được nhận diện tự động: bảng đọc thêm cơ sở dữ liệu hội thoại agy chỉ đọc của Orca và gộp worktree Orca (`~/orca/workspaces/<repo>/<worktree>`) về dự án của repo gốc (không đụng bất kỳ tệp nào khác của Orca).
 
 Nguyên tắc an toàn (chi tiết ở [docs/vi/KIEN-TRUC.md](docs/vi/KIEN-TRUC.md)): chỉ lắng nghe `127.0.0.1` và từ chối `Host` lạ; lời nhắc được che mẫu bí mật và cắt ngắn, không ghi nội dung hội thoại ra đĩa; dữ liệu từ nguồn đưa vào DOM bằng `textContent`; đường dẫn lấy từ dữ liệu không tin cậy chỉ được đọc trong danh sách cho phép; không giải mã bằng khóa, không đọc keyring, không gọi daemon của agy.
 

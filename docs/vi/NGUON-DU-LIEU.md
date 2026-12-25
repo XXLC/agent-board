@@ -10,7 +10,7 @@ Một **run** là một thanh trên dòng thời gian. Có bốn loại nguồn:
 
 - `claude-tool`: lệnh `codex exec`, `agy --model ...`, `codewhale exec` (kể cả `codewhale.cmd`, alias `codew`) hoặc wrapper `node deepseek-exec.mjs` trong thông điệp assistant của Claude Code (lời giao việc), ghép với kết quả công cụ.
 - `codex-rollout`: một tệp rollout Codex. `originator = codex_exec` là được giao việc; còn lại là phiên tương tác (hiển thị mờ, không tính vào số lần giao).
-- `agy-db`: một hội thoại Antigravity.
+- `agy-db`: một hội thoại Antigravity (từ thư mục agy chuẩn hoặc thư mục phiên agy của Orca).
 - `codewhale-session`: một tệp phiên Codewhale (`~/.codewhale/sessions/*.json`).
 
 Ngoài ra làn Claude gồm các **đoạn hoạt động** (`claude-session`, không phải lần giao), và tiến trình đang chạy chưa ghép được bản ghi có nguồn `process`.
@@ -61,6 +61,14 @@ Mỗi tệp `.db` là SQLite thường (không mã hóa) với blob protobuf kh�
 
 Chỉ chọn các cột `trajectory_meta.trajectory_id`, `gen_metadata.data`, `steps.idx/step_type/status/metadata/step_payload` và `trajectory_metadata_blob.data`. Cache trong bộ nhớ chỉ giữ đường dẫn, kích thước, mtime, cờ lỗi và các trường rút gọn (mã phiên, model, mốc giờ, mã trạng thái, thư mục làm việc, số token, lời nhắc đã che tối đa 200 ký tự).
 
+### Hội thoại agy của Orca (`%APPDATA%\orca\agy-sessions\<phiên>\conversations\*.db`)
+
+- **Phạm vi và quyền chỉ đọc**: bên cạnh `~/.gemini/antigravity-cli/conversations/*.db`, `AgySource` quét thêm một gốc phụ suy ra từ biến môi trường `APPDATA` (`%APPDATA%\orca\agy-sessions`), đúng một cấp thư mục phiên (`<phiên>\conversations\*.db`), mở mọi tệp `.db` bằng `readOnly: true`. Khi thiếu biến `APPDATA` hoặc không có thư mục Orca, nguồn phụ bị bỏ qua êm, không tăng `statistics.errors` và không ảnh hưởng cache của gốc agy chuẩn.
+- **Lược đồ và độ tin cậy**: đã kiểm trực tiếp ngày 21/12/2026 trên 5 tệp `.db` thật (**mức tin cậy: thấy trực tiếp**). Cả 5 tệp có lược đồ SQLite y hệt agy chuẩn (`trajectory_meta`, `trajectory_metadata_blob`, `gen_metadata`, `steps`), nên dùng chung trọn vẹn đường ống phân tích, bộ lọc `obsolete|legacy`, nhóm luồng phụ và cách trích làn/model/token.
+- **Khử trùng**: cache trong bộ nhớ dùng khóa theo đường dẫn tệp đầy đủ; nếu cùng một mã hội thoại (`trajectory_id`) xuất hiện ở cả thư mục chuẩn và thư mục của Orca thì chỉ giữ một run (ưu tiên bản có mtime mới hơn).
+- **Các agent khác chạy trong Orca**: phiên Claude Code, Codex và Codewhale chạy trong Orca vẫn ghi bản ghi và tệp phiên vào vị trí mặc định (`~/.claude`, `~/.codex`, `~/.codewhale`). Riêng với Codex và Codewhale chạy trong Orca, hành vi này hiện mới là **suy luận** (chưa quan sát trực tiếp trên máy thử).
+- **Những thứ trong thư mục Orca board KHÔNG đọc**: loại trừ tuyệt đối `conversation_summaries.db`, tệp không phải `.db`, thư mục lồng sâu hơn một cấp phiên và mọi tệp/thư mục khác dưới thư mục Orca—cụ thể là `agent-session-domain.db`, `orchestration.db`, `ai-vault`, `*.enc`, `*.key`, `*.token`, `*.sealed`, `terminal-history`, `orca-devices.json`, `orca-e2ee-keypair.json`, `brain\` và `annotations\`.
+
 ## Dự án
 
 "Dự án" là **thư mục project của Claude Code** (`~/.claude/projects/<slug>`), không phải `cwd` của từng lệnh. Tên slug là cwd lúc khởi chạy với mọi ký tự không phải chữ hoặc số đổi thành `-`. Vì thế gốc project suy ra bằng cách chọn cwd đã quan sát có slug khớp đúng tên thư mục; không có thì dùng cwd là tiền tố của mọi cwd còn lại. (Cách "tiền tố chung" một mình thất bại ở các project lớn vì cwd trong bản ghi lang thang.)
@@ -77,12 +85,22 @@ Mỗi run và mỗi làn có `projectKey`, `projectLabel`, `projectPath`. Khi ag
 
 **34 trường hợp làm việc ở dự án khác là giao việc chéo dự án, không phải ghép nhầm** (người dùng xác nhận ngày 08/11/2026: một phiên Claude ở dự án này giao agy làm việc ở thư mục của dự án khác). Vì vậy `projectKey` của một lần giao luôn là dự án của **phiên Claude giao việc**, còn thư mục làm việc của agy (`workspace`) cho biết việc thực sự diễn ra ở đâu; hai giá trị khác nhau là bình thường, đừng "sửa" cho khớp và đừng coi sự khác biệt là dấu hiệu ghép sai. Điều này cũng có nghĩa không thể dùng độ khớp giữa hai thư mục để kiểm tra chất lượng ghép lệnh với hội thoại; kiểm chất lượng ghép bằng model, giờ bắt đầu và lời nhắc (90 trên 150 cặp có lời nhắc ở cả hai nguồn khớp hoàn toàn sau che và cắt).
 
+### Gộp worktree Orca
+
+Khi agent chạy trong một worktree Orca ở `<home>/orca/workspaces/<repo>/<worktree>` (ví dụ `<home>/orca/workspaces/DuAnA/nhanh-1`), `lib/worktrees.mjs` phân giải worktree về repo gốc để slug Claude Code, phiên Codex/agy/Codewhale độc lập và phép kiểm giao chéo cùng gom về `projectKey` của repo gốc, trong khi vẫn giữ nguyên `workspace`/cwd thực thi gốc trên run.
+
+- **Phạm vi kích hoạt**: chỉ chạy khi đường dẫn nằm dưới `<home>/orca/workspaces/` (so không phân biệt hoa thường, chuẩn hóa `\` và `/`). Đường dẫn ngoài gốc này không bị đụng tới và tệp `.git` của chúng không bao giờ bị đọc.
+- **Worktree còn trên đĩa (đọc `.git` theo danh sách cho phép)**: chỉ đọc đúng tệp `.git` ở thư mục worktree (tối đa 2 cấp dưới `<home>/orca/workspaces/`), áp dụng đúng cơ chế an toàn của `lib/prompt-files.mjs`: chỉ tệp thường (không phải thư mục hay liên kết), `lstat` từng thành phần đường dẫn, `O_NOFOLLOW`, so `ino` và `dev` trước và sau khi mở, giới hạn 4.096 byte. Chỉ lấy dòng đầu dạng `gitdir: <đường dẫn>`; nếu khớp `.../.git/worktrees/<tên>` (phân giải đường dẫn tương đối theo thư mục worktree và từ chối đích nằm trong chính worktree) thì gốc repo chính là thư mục cha của `.git` (xử lý thuần chuỗi, không mở thêm tệp).
+- **Dự phòng khi worktree đã bị xóa**: khi thư mục worktree không còn trên đĩa, dự phòng theo đoạn `<repo>` trong `<home>/orca/workspaces/<repo>/<worktree>` và chỉ gộp khi tên thư mục cuối (`basename`) của **đúng một** project Claude đã biết khớp `<repo>` (không phân biệt hoa thường). Nếu 0 hoặc từ 2 project trở lên cùng tên lá thì giữ hành vi cũ, không đoán.
+- **Bộ đệm**: chỉ lưu đệm trong phạm vi một lượt dựng kết quả (không giữ trạng thái stat/đọc tệp qua các lượt quét), tránh đọc lặp `.git` và không phát sinh chi phí với đường dẫn ngoài Orca.
+- **Điều chưa kiểm chứng**: trên máy thử (kiểm ngày 21/12/2026), `<home>/orca/workspaces/` hiện chỉ có `.orca-preparing` và chưa có worktree nào đang tồn tại, nên cấu trúc thật của một worktree Orca sống **chưa được kiểm chứng** trên dữ liệu thật; mọi kiểm thử hiện dùng dữ liệu tổng hợp (như `DuAnA/nhanh-1`) theo quy ước tệp trỏ `.git` chuẩn của Git worktree. Tương tự, việc Codex và Codewhale chạy trong Orca luôn ghi cwd worktree vào `~/.codex` và `~/.codewhale` hiện mới là **suy luận**, chưa quan sát trên lượt chạy thật.
+
 ## Giao chéo dự án
 
 Giao chéo dự án là khi phiên Claude ở dự án A giao agy, Codex hoặc Codewhale (DeepSeek) làm việc ở thư mục của dự án B. Giao diện thể hiện rõ điều này (xem [GIAO-DIEN.md](GIAO-DIEN.md)).
 
 - **Thư mục thực thi** của một run: `workspace` của hội thoại agy; `workspace` (dự phòng `project`) của phiên Codewhale; `cwd` của rollout Codex; với lệnh `claude-tool` chưa ghép thì thư mục đích do bộ phân tích lệnh trích ra (ví dụ `-C`, `--cd`, `--workspace`, `-w`, `--cwd` hoặc lệnh `cd` trước đó với DeepSeek), chỉ khi nó khác cwd của phiên Claude.
-- Thư mục thực thi được giải thành dự án bằng đúng hàm xác định dự án ở trên (không có logic suy dự án song song).
+- Thư mục thực thi được giải thành dự án bằng đúng hàm xác định dự án ở trên (không có logic suy dự án song song), gồm cả quy tắc gộp worktree Orca—nên lần giao giữa repo gốc và worktree Orca của chính nó cùng giải về một dự án và không bị đánh dấu `crossProject: true`, còn giao sang repo khác vẫn tính là giao chéo.
 - `crossProject` là true khi **cả hai** dự án (của lần giao và của thư mục thực thi) đều đã biết và khác nhau. Không tính là chéo: thư mục tạm hoặc scratchpad của phiên, `~/.claude`, dự án không rõ, phiên tương tác Codex và đoạn hoạt động Claude. Run mà dự án được suy ra từ chính thư mục thực thi (agy, Codex hoặc Codewhale độc lập) thì hai khóa trùng nên không chéo.
 - Chỉ khi `crossProject` là true run mới có `workProjectKey`, `workProjectLabel`, `workProjectPath`, `workProjectOutsideClaude`. Các trường này được tính ở lớp xuất (`runs()`, `state()`), không nằm trong dữ liệu quét nên không đổi hash kiểm hồi quy. `scan.statistics.crossProjects` có `{count, total}` với `total` là số lần giao đủ thông tin để xét.
 - Số liệu mẫu ngày 08/11/2026: 112 trên 663 lần giao đủ thông tin là chéo (Codex 77, làn Gemini 29, làn Antigravity Claude 6 (tên cũ lúc đó: Gemini Argon, Antigravity Opus); theo nguồn: rollout Codex 67, hội thoại agy 35, lệnh có `-C` 10). Trong đó 34 hội thoại agy đã ghép với lệnh Claude khớp đúng 34 trường hợp được người dùng xác nhận là giao chéo.

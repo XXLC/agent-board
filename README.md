@@ -44,9 +44,11 @@ Read-only, from the running user's home directory:
 | --- | --- | --- |
 | Claude Code | `~/.claude/projects/*/*.jsonl` | Claude activity segments, per-message tokens, delegation commands (`codex exec`, `agy --model`, `codewhale exec` / `codew` alias, `node deepseek-exec.mjs` wrapper) and their results |
 | Codex | `~/.codex/sessions/**/rollout-*.jsonl`, two keys in `~/.codex/config.toml` | timestamps, model, effort, prompt, cumulative tokens, and result of each Codex run |
-| Antigravity (`agy`) | `~/.gemini/antigravity-cli/conversations/*.db` | model, timestamps, working directory, and tokens (`gen_metadata`) of each conversation |
+| Antigravity (`agy`) | `~/.gemini/antigravity-cli/conversations/*.db`, `%APPDATA%\orca\agy-sessions\<session>\conversations\*.db` | model, timestamps, working directory, and tokens (`gen_metadata`) of each conversation |
 | Codewhale | `~/.codewhale/sessions/*.json` | session ID, model, working directory, timestamps, first prompt, and tokens (`usage` / `metadata.total_tokens`) of each session |
 | Processes | PowerShell `Get-CimInstance Win32_Process` every 3 seconds | live "running" signal |
+
+Agents running inside **Orca** are recognized automatically: the board also reads Orca's read-only agy conversation databases and groups Orca worktrees (`~/orca/workspaces/<repo>/<worktree>`) back into their root repository project (without touching any other Orca files).
 
 Safety principles (details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)): listens only on `127.0.0.1` and rejects unfamiliar `Host` headers; prompts have secret patterns redacted and are truncated, and no conversation content is written to disk; source data is inserted into the DOM via `textContent`; file paths taken from untrusted data are read only within an allowlist; no key-based decryption, no keyring reads, and no calls to the agy daemon.
 
